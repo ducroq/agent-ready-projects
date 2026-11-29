@@ -4,7 +4,7 @@
 
 A memory line can go stale silently when the files it describes change after it was written.
 Today only a verify probe catches that, and few lines carry one.
-The idea comes from ACA Next (`github.com/niwrA/aca-next`, a friend's reasoning engine).
+The idea comes from ACA Next (`github.com/niwrA/aca-next`), an outside reasoning engine.
 There, a saved method is reused only while its dependencies are unchanged.
 The proposal is that a memory line names the files it rests on.
 A lint rule would then flag the line when any of those files changed after the line's date.
