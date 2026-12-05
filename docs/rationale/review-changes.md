@@ -595,6 +595,8 @@ Combine all lens reports. Structural hits from Step 1.5 do not enter this table 
 
 ### Step 3.1
 
+**Lightened 2026-12-05.** The step asked, for each finding, whether a check could have found it, and logged the answer in a report table. In the five rounds logged on 2026-11-26 it added no `live` row to the Mechanized table, and in #387 it was skipped under time pressure (H-027, refuted as written 2026-11-29, which named the step a retire candidate). It is lightened, not retired: this repo's table holds 6 `live` rows, and lint rules 16 and 17 trace to this skill. In those five rounds, the findings that became checks were written in the same PR, so the step now asks for that directly. The per-finding triage and its report table are retired. Re-add them only with a catch the same-PR rule missed. The text below is the original reasoning; the placeholder and adjacent-measure warnings still apply.
+
 Run this on the findings already in context. It spawns no subagent and needs no new context — it costs the output tokens of the triage itself and nothing more.
 
 For **each** finding, answer one question: **could a deterministic check have found this?**
@@ -633,7 +635,7 @@ The budget step (state a ceiling, record the cost, decide the lens set up front)
 
 - **Never run a lens for a class a deterministic check covers *completely*.** Partial coverage is not coverage: where the tier table mandates a lens and a check covers only part of its class, the tier table wins — say which part the check already settled, and let the lens have the rest.
 - ⚠️ **Do not economise by collapsing lenses into the author's own context.** This is about *whose context* the reviewer holds, not how many run: one independent reviewer instead of four is a legitimate saving, and the magnitude gate prescribes that for small diffs. Asking the questions inside the context that wrote the change is not — that reviewer holds the author's blind spots, the failure this skill exists to prevent. Measured twice: two lenses once returned **disjoint** findings; and on a four-lens round *every* lens found the top blocker while **two of them each found a blocker no other lens did**. Breadth buys the defects nobody predicted — not disjointness.
-- **Promote rather than re-catch.** Step 3.1 triages each round's findings into checks; this is where the loop closes. **Read the Mechanized table in Step 1, before choosing lenses** — not here, which is read before Step 3.1 has ever run. ⚠️ A `live` row is not a reason to drop a lens the tier table mandates: it covers one *shape*, a lens covers a *class*, and the bullet above governs — partial coverage is not coverage. Use it to narrow a lens's scope, never to skip one.
+- **Promote rather than re-catch.** Step 3.1 asks for the check in the same change, and records only the too-big remainder as `proposed`; this is where the loop closes. **Read the Mechanized table in Step 1, before choosing lenses** — not here, which is read before Step 3.1 has ever run. ⚠️ A `live` row is not a reason to drop a lens the tier table mandates: it covers one *shape*, a lens covers a *class*, and the bullet above governs — partial coverage is not coverage. Use it to narrow a lens's scope, never to skip one.
 
 ### Comments moved out of the skill's bash blocks, 2026-11-06
 

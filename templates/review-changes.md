@@ -223,14 +223,11 @@ For each finding:
 If any BLOCKER: recommend fixing before commit.
 If only WARNING/NOTE: recommend the user review and decide.
 
-## Step 3.1 — Mechanization triage
+## Step 3.1 — Mechanization
 
-No subagent. For **each** finding, answer: **could a deterministic check have found this?**
+No subagent. When a finding could have been caught by a deterministic check, write that check in this change, or add a fixture row to an existing check. It counts as written only once a seeded positive has made it go red (<https://github.com/ducroq/agent-ready-projects/blob/master/docs/seeded-defects-and-ablations.md>). Check it measures the claim, not something adjacent (bytes for content, a file listed for a file changed).
 
-- **Yes** — name what it greps, parses or runs, and the file it lands in.
-- **No** — say why, in four words or fewer (`needs intent`, `one-off`, `judgment call`). A blank is not an answer.
-
-Record each named check in the gotcha log's **Mechanized** table as `proposed`, with `<!-- placeholder -->` right after its path in the same cell (`` `tests/lint/count-commands.sh` <!-- placeholder --> ``) so a reference audit does not report it dead. It becomes `live` only once a seeded positive has made it go red (<https://github.com/ducroq/agent-ready-projects/blob/master/docs/seeded-defects-and-ablations.md>). Check it measures the claim, not something adjacent (bytes for content, a file listed for a file changed).
+If the check is too big for this change, or the repo has no lint or fixture harness, record it in the gotcha log's **Mechanized** table as `proposed`, with `<!-- placeholder -->` right after its path in the same cell (`` `tests/lint/count-commands.sh` <!-- placeholder --> ``) so a reference audit does not report it dead.
 
 ## Step 4 — Report
 
@@ -249,17 +246,6 @@ Record each named check in the gotcha log's **Mechanized** table as `proposed`, 
 Never omit this section. An empty one is evidence the check ran; a missing one
 is indistinguishable from a check that was skipped.]
 
-### Mechanizable
-
-[One row per finding above, by number. Never omit this section: an empty one is
-evidence the triage ran, a missing one is indistinguishable from a triage that
-was skipped.]
-
-| # | Check it becomes, or why not | Status |
-|---|------------------------------|--------|
-| 1 | `grep -c ...` in tests/lint/<rule>.sh | proposed |
-| 2 | needs intent | — |
-
 ### Summary
 
 - **Structural pre-check**: [N] markdown files checked, [N] problems
@@ -267,7 +253,7 @@ was skipped.]
 - **Blockers**: [N] (must fix before commit)
 - **Warnings**: [N]
 - **Notes**: [N]
-- **Mechanizable**: [N] of [M] findings; [K] rows added to the Mechanized table
+- **Mechanized**: [K] checks or fixture rows written; [P] rows added to the Mechanized table as `proposed` — or "none", written out, so a skipped step shows
 - **Verdict**: [READY TO COMMIT | FIX BLOCKERS FIRST | REVIEW WARNINGS]
 ```
 
