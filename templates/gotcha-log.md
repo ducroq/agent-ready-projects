@@ -144,9 +144,10 @@
        Nothing becomes `live` on the author's read of it. A check that has
        never caught anything is indistinguishable from one that does not
        work, which is the whole reason the seeded case is required.
-     - `rejected` — triaged and judged NOT mechanizable; the Check cell
-       carries the reason (`needs intent`, `one-off`). Kept, not deleted:
-       a shape rejected twice is a shape to look at again
+     - `rejected` — judged NOT mechanizable; the Check cell carries the
+       reason (`needs intent`, `one-off`). Optional: no step writes it
+       since review-changes Step 3.1 dropped its per-finding triage.
+       Kept, not deleted: a shape rejected twice is one to look at again
      - `retired` — the class can no longer occur; say what removed it
 
      OCCURRENCES counts sightings AFTER the row went `live` — the signal

@@ -22,6 +22,14 @@ All notable changes to the agent-ready-projects framework. Adopters can check th
      Tags let adopters `git checkout vX.Y.Z` to inspect a pinned version and
      `git diff vX.Y.Z..vX.Y+1.0 -- templates/` to preview an upgrade. -->
 
+## Candidate (unreleased)
+
+### `review-changes`: Step 3.1 writes the check, without the triage table
+
+Step 3.1 asked, for each finding, whether a deterministic check could have found it, and filled a "Mechanizable" report table. In the maintainer's five most recent logged rounds, that triage added no `live` row to the Mechanized table, and in one round it was skipped under time pressure. In those rounds, the findings that became checks were written in the same PR. So the step now says: write the check, or a fixture row for one that exists, in this change. A check too big for the change still goes to the gotcha log's Mechanized table as `proposed`, with the same placeholder marker; so does one in a repo with no lint or fixture harness. The report's "Mechanizable" section is gone; its summary line becomes "Mechanized" and counts checks written and rows proposed, or says "none". The Mechanized table's `rejected` status becomes optional, since no step writes it.
+
+**Consumer notes.** No action required. The Mechanized table, `curate`'s read of it and Step 1's use of it are unchanged. An adapted copy can keep the old triage.
+
 ## v1.56.1 (2026-12-05)
 
 **PATCH.** Four skills get shorter: reasoning moves from `curate`, `review-changes` and `update-drift` into their rationale files, and three steps that never caught anything are retired. All of it sits inside existing files. No consumer has to act and nothing new is added, so rule 2 of `templates/release.md` Step 2 fires, on the v1.54.1 precedent.
