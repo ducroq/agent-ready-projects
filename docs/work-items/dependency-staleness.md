@@ -12,22 +12,22 @@ This is cheap and mechanical, and it targets the failure this repo keeps hitting
 
 ## Current Status
 
-- [ ] Next: decide the marker syntax and where the line's date comes from (see Open Questions).
-- [ ] Then: a lint rule plus a fixture with seeded stale and fresh lines.
+- [ ] Next: put markers on real `memory/` lines, then count flags and catches before proposing it to adopters.
+- [x] 2026-12-05: lint rule 25 (`tests/lint/rests-on.sh`) and fixture `tests/fixtures/rests-on/` (6 seeded flags, 3 mutants killed). The ask, verbatim: "finsih it, continue".
 - [x] 2026-11-29: work item opened. The ask, verbatim: "yes pls", answering "Want me to open a work item for it?"
 
 ## Decisions
 
 - 2026-11-29: Flag the line rather than delete it or auto-fix it. A changed file may still agree with the line, so a person or agent judges.
+- 2026-12-05: Marker `<!-- rests-on YYYY-MM-DD: path ... -->` on the line it qualifies. The date is written, not taken from git, so a re-read clears the flag by moving the date.
+- 2026-12-05: A file counts as changed when its last commit is on a later day, or it is dirty. A missing path is flagged too.
+- 2026-12-05: Scope is maintainer `memory/` only, so no release bump. It sits beside verify probes and replaces none.
 
 ## Open Questions
 
-- Marker syntax: an HTML comment like `<!-- rests-on: path ... -->`, or reuse the verify-probe shape?
-- Date source: a date written in the line, or the commit date from `git -C memory log`?
-- Scope: `memory/` only (maintainer), or a shipped pattern for adopters (MINOR bump, tool-agnostic)?
-- Overlap: does this replace some verify probes, or sit beside them?
-- Second trigger: should a line also carry a review-by date, for claims no file change can stale (people, outside tools)?
-- Noise: does a frequently edited file (CHANGELOG.md) make the flag fire too often to be read?
+- Ship to adopters? Reopen when the rule has flagged a line that was in fact stale, twice.
+- Second trigger: a review-by date for claims no file change can stale (people, outside tools). Reopen on one such stale line found by hand.
+- Noise: does a frequently edited file (CHANGELOG.md) fire too often to be read? Measure once ten markers exist.
 
 ## Outcome
 
