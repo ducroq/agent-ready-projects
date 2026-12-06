@@ -14,15 +14,13 @@ Goal: make the framework cheaper to run without cutting review of the shipped su
 
 ## Current Status
 
-**Savepoint — 2026-11-25.** The record prune ran (`memory/` and this folder). Next on this item: step 1.
+**Savepoint — 2026-12-06.** Shipped: #318 and #268 (v1.55.0), #309 and #333 (v1.56.0), and the size ratchet locking at release (#400). Next on this item: step 1.
 
-Rank every cut by bytes × how often it loads. Thinning and scripting `curate` are mostly exhausted. Rationale pointers are dead on adopter installs. Only prose a shipped script prints can leave a skill body, and only if no step needs it before the script runs. A clause the agent needs on every run must stay in the skill. Retiring is the next lever.
+Rank every cut by bytes × how often it loads. Thinning and scripting `curate` are mostly exhausted. Rationale pointers are dead on adopter installs. Only prose a shipped script prints can leave a skill body, and only if no step needs it before the script runs.
 
-1. **#309**: treat a future `Last audit:` date as malformed in `curate`, and write it from the system clock in `audit-context` (~+100 bytes, accepted by the engineer 2026-11-16).
-2. **#318**: a script check before committing `memory/`: list files this session did not change and refuse them. First settle per file or per hunk; a per-file check misses two sessions' lines in one file.
-3. **#268**, then **#333** (`review-changes` Step 1 into a script; engineer's call).
-4. **#303** (rationale pointer in each `SKILL.md` body) and **#241**: both add bytes and need a retire to pay.
-5. **Adopter side, the bigger recurring cost**: skill templates are 7–20 KB each. The route is `docs/work-items/skill-delivery-lessons-from-orca.md`.
+1. **Adopter side, the bigger recurring cost**: skill templates are 7–20 KB each. The route is `docs/work-items/skill-delivery-lessons-from-orca.md`.
+2. **#303** (rationale pointer in each `SKILL.md` body) and **#241**: both add bytes and need a retire to pay.
+3. **Held retirements**: re-judge after the next attributed `/audit-context`, due by 2026-12-28.
 
 Every thinning gets a fresh lens **before** the commit, `memory/` included, comparing the new text against the code. Lock the ratchets **last**, after review. Branch each PR from master; never stack (`CLAUDE.md`).
 

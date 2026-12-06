@@ -11,10 +11,11 @@ Evidence (2026-11-03, three adopters): docs/work-items/archive/delegated-context
 - [x] Measured three adopters (above)
 - [x] Guide section, reviewed and merged (#275); shipped in v1.52.0 (2026-11-04)
 - [x] EXP-007 scored 2026-11-04 (`experiments/artifacts/exp007-lead-judgement.json`): H1 fails, H2 fails. A lead approves only after an independent review; the peak claim stays "being trialled"
-- [ ] Working runs restarted 2026-11-04 in R1, R2, R3 and R6, no new pre-registration. Read each run's report, add it to the private run log (pointer in `memory/MEMORY.md`), and later record defects found after the run
+- [x] Working runs restarted 2026-11-04 in R1, R2, R3 and R6, no new pre-registration. Read each run's report, add it to the private run log (pointer in `memory/MEMORY.md`), and later record defects found after the run
 - [ ] Decide whether any template changes (project-file "Before You Start" rows as brief sources; work-item as the worker's savepoint)
 
-**Next action**: the owner flips each eligible task; relay each peer's landing line into the private run log. Decided 2026-11-06: a randomised arm, with fresh review on both sides, read at 10 complete pairs, with its decision rule fixed in that log. Pair 1: the workers half landed 2026-11-06, the single half waits for the next eligible FS prune. The blind reader is a fresh agent. The natural comparison stays separate, at 2 of 10 pairs.
+- [x] 2026-12-06: randomised arm set aside (engineer). It stalled at half of pair 1 from 2026-11-06; 10 pairs were needed.
+- Template changes: not decided, and closed with the item. Reopen with the hypothesis.
 
 ## Decisions
 
@@ -30,11 +31,11 @@ Evidence (2026-11-03, three adopters): docs/work-items/archive/delegated-context
 
 ## Outcome
 
-**Status**: [in progress]
-**Date**:
+**Status**: set aside
+**Date**: 2026-12-06
 
-**What happened**:
+**What happened**: the guide section shipped in v1.52.0. EXP-007 failed both hypotheses: a lead approves only after an independent review. The randomised arm then stalled at half of pair 1.
 
-**What remains**:
+**What remains**: nothing active. H-034 is dormant in `memory/archive/hypotheses-closed.md`. It wakes on a defect found after commit in work a reviewer passed.
 
-**Related**:
+**Related**: `docs/work-items/archive/delegated-context-evidence.md`; the run log in `lab/experiments/lead-worker-log/`.
