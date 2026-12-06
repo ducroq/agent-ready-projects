@@ -304,7 +304,8 @@ echo "[8/25] adopter-facing templates have not grown"
 # The surface nobody measured. curate.md went 11,358 -> 37,971 bytes across
 # eight releases, more than half of it in one session, and the framework had no
 # instrument that would have said so. A ratchet rather than a budget: no
-# threshold is invented, growth fails, and shrinkage fails until it is locked in.
+# threshold is invented, growth fails, and shrinkage fails until it is locked in
+# (a note while a CHANGELOG.md candidate is open: lock at release, after review).
 sz_out=$(mktemp); sz_err=$(mktemp)
 bash tests/lint/size-ratchet.sh . >"$sz_out" 2>"$sz_err"; sz_rc=$?
 cat "$sz_err"

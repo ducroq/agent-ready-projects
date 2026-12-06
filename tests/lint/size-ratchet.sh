@@ -21,7 +21,8 @@
 #   - Exceeding the budget FAILS, and `--update` CANNOT raise it. Raising takes
 #     `--raise-budget "<reason>"`, which is a separate, loud, recorded act.
 #   - Falling below the budget fails until locked in, so the ceiling follows the
-#     surface down and can never drift back up.
+#     surface down. While CHANGELOG.md has a candidate block it is a note, and
+#     the lock waits for the release (candidate_open, below).
 #
 # ⚠️ AND THE OLD SET MISSED 59KB. `tracked()` globbed `templates/*.md` at depth
 # one, so `templates/physics-tests/` — 59,124 bytes, 19% of the surface — was
@@ -61,6 +62,27 @@ spill() { [ -d "$root/docs/rationale" ] && find "$root/docs/rationale" -name '*.
 measure_spill() { local t=0 n; while IFS= read -r rel; do [ -n "$rel" ] || continue; n=$(wc -c < "$root/$rel"); t=$((t + n)); done < <(spill); echo "$t"; }
 
 measure_total() { local t=0 n; while IFS= read -r rel; do n=$(wc -c < "$root/$rel"); t=$((t + n)); done < <(tracked); echo "$t"; }
+
+# Lock at release, not at the first commit (gotcha "Ratchet locked mid-change", x13).
+# An unlocked shrink used to FAIL, and the pre-commit hook refuses a failing lint,
+# so every shrinking commit locked the ceiling before review; review fixes then
+# grew the file past it. Now an unlocked shrink only fails once no candidate is
+# open: the first `## ` heading of CHANGELOG.md, outside fences and comments,
+# says candidate or unreleased and carries no YYYY-MM-DD date. No CHANGELOG.md
+# counts as no candidate (strict). The release commit's lint (pre-commit hook,
+# CI) then fails until the lock is taken. This checker ships to no adopter.
+# Trade: inside one candidate, growth back up to the old ceiling is not flagged;
+# rule 19 still charges a release's net growth against the previous tag.
+candidate_open() {
+  [ -f "$root/CHANGELOG.md" ] || return 1
+  awk '{ sub(/\r$/, "") }
+    /^(```|~~~)/ { fence = !fence; next }
+    fence { next }
+    incom { if (index($0, "-->")) incom = 0; next }
+    /^[ \t]*<!--/ { if (!index($0, "-->")) incom = 1; next }
+    /^## / { found = 1; if (tolower($0) ~ /candidate|unreleased/ && $0 !~ /[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]/) open = 1; exit }
+    END { exit !(found && open) }' "$root/CHANGELOG.md"
+}
 
 read_budget() { sed -n 's/^# BUDGET[[:space:]]\{1,\}\([0-9]\{1,\}\).*/\1/p' "$BASELINE" | head -1; }
 read_spill()  { sed -n 's/^# SPILL[[:space:]]\{1,\}\([0-9]\{1,\}\).*/\1/p'  "$BASELINE" | head -1; }
@@ -169,8 +191,12 @@ if [ "$now_total" -gt "$budget" ]; then
   echo "adopter-facing surface is OVER BUDGET: $now_total bytes against $budget (+$((now_total - budget))). Adopters pay this — an always-loaded file every session, a skill body every invocation. Shrink something to pay for it, or raise the budget deliberately with --raise-budget \"<reason>\""
   issues=$((issues + 1))
 elif [ "$now_total" -lt "$budget" ]; then
-  echo "adopter-facing surface is UNDER budget by $((budget - now_total)) bytes — lock the reduction in so it cannot drift back: bash tests/lint/size-ratchet.sh . --update"
-  issues=$((issues + 1))
+  if candidate_open; then
+    echo "      NOTE: UNDER budget by $((budget - now_total)) bytes; CHANGELOG.md has a candidate block, so the lock waits for the release (--update when the block is dated)" >&2
+  else
+    echo "adopter-facing surface is UNDER budget by $((budget - now_total)) bytes — lock the reduction in so it cannot drift back: bash tests/lint/size-ratchet.sh . --update"
+    issues=$((issues + 1))
+  fi
 fi
 
 # Silence from a checker that did not run is indistinguishable from a clean
