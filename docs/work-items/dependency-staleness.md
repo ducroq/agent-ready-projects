@@ -12,7 +12,8 @@ This is cheap and mechanical, and it targets the failure this repo keeps hitting
 
 ## Current Status
 
-- [ ] Next: put markers on real `memory/` lines, then count flags and catches before proposing it to adopters.
+- [ ] Next: log each flag as a catch or noise. Propose to adopters after two catches.
+- [x] 2026-12-06: 10 markers on real `memory/` lines (9 after one line was retired), each re-read first. None on `memory/MEMORY.md`: it loads every session, so a marker costs bytes there.
 - [x] 2026-12-05: lint rule 25 (`tests/lint/rests-on.sh`) and fixture `tests/fixtures/rests-on/` (6 seeded flags, 3 mutants killed). The ask, verbatim: "finsih it, continue".
 - [x] 2026-11-29: work item opened. The ask, verbatim: "yes pls", answering "Want me to open a work item for it?"
 

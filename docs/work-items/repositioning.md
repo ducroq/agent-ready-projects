@@ -15,7 +15,7 @@ Savepoint 2026-10-22. Done: the six-discipline mapping, the landscape scan, the 
 decisions below, EXP-001/EXP-002 (13.2% of searches repeat an earlier session; 29% of the
 checkable repeats were already in memory), and EXP-005/006, pinned (#252): five adopters' own
 slim-downs (R1, R2, R3, R5, R6) as subjects, with EXP-004's controls narrowed to the other 11.
-Switch commits are in H-032; R5's is still missing.
+Switch commits are in H-032. 2026-12-06 (engineer): R5 dropped, never switched, so four subjects remain. EXP-004 dropped: EXP-005 tests the same hypothesis.
 
 - [x] **Hand-check of 20 covered repeats, 2026-11-05**: yes 0, no 20, unclear 0. One rater, not blind.
   13 were pipe filters, such as `grep -v` on another command's output, which no note could answer.
@@ -56,9 +56,8 @@ Switch commits are in H-032; R5's is still missing.
   number a script can derive"; curate/audit-context on a trigger, not every session; a
   meta-vs-code touch ratio per release; whether ADR-001 still holds (four of five wanted one index,
   three in auto-memory). Replies to adopters gave facts only. Defects found: #253 to #256.
-- [ ] **Then, on the engineer's go**: the EXP-004 switch, the slim setup in R7 (the mapping is in H-032), for 20 sessions or
-  6 weeks. The engineer logs one guard line per session there.
-- [ ] **If EXP-004 holds**: draft the slim front door, build the demo, write the post. First, a
+- [x] ~~The EXP-004 switch in R7~~: dropped 2026-12-06 (engineer).
+- [ ] **If EXP-005 holds**: draft the slim front door, build the demo, write the post. First, a
   deeper search for any context checker that tests its own checks (sentence B depends on it).
 - [ ] **Only after outside uptake**: README/GUIDE edits, which are a CHANGELOG-noted release.
 
@@ -86,7 +85,7 @@ demo or post.
 ## Open Questions
 
 - `templates/project-file.md` has `## Architecture` and `## Key Paths`: the repository overviews
-  ETH found do not help, and grep can find. EXP-004 tests a project file without them; decide after it.
+  ETH found do not help, and grep can find. EXP-005's subjects slimmed theirs; decide after it reads.
 - Where to post: the augmented-engineering site, dev.to, or Hacker News?
 
 ## Outcome
