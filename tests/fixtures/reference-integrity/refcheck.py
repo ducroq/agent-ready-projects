@@ -422,12 +422,12 @@ def _own_worktree(git_file, root):
     of any kind means "walk it", which is what happened before this check.
     """
     try:
-        line = git_file.read_text(errors='replace').splitlines()[0]
+        line = git_file.read_text(encoding='utf-8', errors='replace').splitlines()[0]
         if not line.startswith('gitdir:'):
             return False
         admin = git_file.parent / line[len('gitdir:'):].strip()
-        common = admin / (admin / 'commondir').read_text(errors='replace').strip()
-        back = admin / (admin / 'gitdir').read_text(errors='replace').strip()
+        common = admin / (admin / 'commondir').read_text(encoding='utf-8', errors='replace').strip()
+        back = admin / (admin / 'gitdir').read_text(encoding='utf-8', errors='replace').strip()
         return (common.resolve() == (root / '.git').resolve()
                 and back.resolve() == git_file.resolve())
     except (OSError, ValueError, RuntimeError, IndexError):
@@ -581,11 +581,20 @@ def _sibling_hit(frag, siblings, listing, named):
     return ('RESOLVED', 'sibling %s -> %s' % (uniq[0][0].name, uniq[0][1]))
 
 
+def _rel(p, base):
+    """One tree-listing entry, always written with '/'. References in markdown
+    use '/', and str() gives a backslash on Windows, so no nested reference
+    resolved there (#395)."""
+    return p.relative_to(base).as_posix()
+
+
 def _read(root, src):
     """Return file text, or None if it cannot be read. Callers must report None
     loudly — a document that was never read is not a document that is clean."""
     try:
-        return (pathlib.Path(root) / src).read_text()
+        # UTF-8 by name: the default is the locale's encoding, which on Windows
+        # is a code page that cannot read a UTF-8 project file (#395).
+        return (pathlib.Path(root) / src).read_text(encoding='utf-8')
     except (OSError, UnicodeDecodeError):
         return None
 
@@ -603,7 +612,7 @@ def check_legacy(root, sources):
     siblings = [p for p in root.parent.glob('*')
                 if p.is_dir() and (p / '.git').exists() and p.resolve() != root]
     names = {p.name.lower() for p in siblings}
-    rel = [str(p.relative_to(root)) for p in _tree(root, skip_worktrees=False)]
+    rel = [_rel(p, root) for p in _tree(root, skip_worktrees=False)]
     loose = re.compile(r'`([A-Za-z0-9_.][A-Za-z0-9_./*-]*\.[A-Za-z0-9]{1,6})`')
     reports, stale = [], []
     for src in sources:
@@ -647,7 +656,7 @@ def _in_ignored_dirs(root, landed):
     def git(args, data=None):
         try:
             p = subprocess.run(['git', '-C', str(root)] + args, input=data,
-                               capture_output=True, text=True)
+                               capture_output=True, encoding='utf-8', errors='replace')
         except OSError:
             return None
         return p
@@ -729,10 +738,10 @@ def check(root, sources, sibling_roots=None):
 
     def listing(s):
         if s not in _listing_cache:
-            _listing_cache[s] = [str(q.relative_to(s)) for q in _tree(s)]
+            _listing_cache[s] = [_rel(q, s) for q in _tree(s)]
         return _listing_cache[s]
 
-    rel = [str(p.relative_to(root)) for p in _tree(root)]
+    rel = [_rel(p, root) for p in _tree(root)]
     findings, resolved_weak, skipped, placeheld = [], [], [], []
     landed = []   # (src, frag, path it resolved to, rung) — for #154's report
     # Marked references the rung-4 stale test could not run against (R1). Counted,
@@ -927,7 +936,7 @@ def check(root, sources, sibling_roots=None):
                             shown = mdocrel
                         findings.append((src, frag,
                                          f'{stale} (resolves at rung 1b, '
-                                         f'doc-relative: {shown})'))
+                                         f'doc-relative: {shown.as_posix()})'))
                         continue
                     # Collisions are excused here rather than reported, and that is
                     # #56 restated: a repo shipping a template AND instances of it
@@ -1070,8 +1079,8 @@ def check(root, sources, sibling_roots=None):
                         shown = docrel.resolve().relative_to(root.resolve())
                     except ValueError:
                         shown = docrel
-                    resolved_weak.append((src, frag, f'doc-relative -> {shown}'))
-                    landed.append((src, frag, str(shown), '1b'))
+                    resolved_weak.append((src, frag, f'doc-relative -> {shown.as_posix()}'))
+                    landed.append((src, frag, shown.as_posix(), '1b'))
                     continue
 
                 # rung 2 — suffix in the working tree; collisions are findings
@@ -1293,6 +1302,13 @@ def _usage(msg):
 
 
 def main():
+    # A console that cannot encode a character (a Windows code page, ASCII under
+    # LC_ALL=C) must not stop the report half-way (#395).
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(errors='backslashreplace')
+        except (AttributeError, ValueError):
+            pass
     argv = sys.argv[1:]
     legacy = '--legacy' in argv
     if legacy:
@@ -1408,15 +1424,18 @@ def main():
             if st_sib:
                 st_sib, st_sib_skip = None, 'no temp dir outside the audited repo'
         st_src = os.path.join(st_dir, 'SELFTEST.md')
-        with open(st_src, 'w') as fh:
+        with open(st_src, 'w', encoding='utf-8') as fh:
             fh.write('Seeded by refcheck itself: `%s`\n' % st_needle)
             if st_sib:
-                fh.write('\n\nAlso in %s: `%s/present.py`\n' % (st_sib, st_sib))
-                fh.write('\n\nAlso in %s: `%s/absent.py`\n' % (st_sib, st_sib))
+                fh.write('\n\nAlso in %s: `%s/pkg/present.py`\n' % (st_sib, st_sib))
+                fh.write('\n\nAlso in %s: `%s/pkg/absent.py`\n' % (st_sib, st_sib))
         if st_sib:
             sib = os.path.join(st_dir, 'siblings', st_sib)
             os.makedirs(os.path.join(sib, '.git'))
-            with open(os.path.join(sib, 'present.py'), 'w') as fh:
+            # Nested on purpose: a listing built with the OS separator holds
+            # `pkg\present.py` on Windows, and only a nested seed fails then (#395).
+            os.makedirs(os.path.join(sib, 'pkg'))
+            with open(os.path.join(sib, 'pkg', 'present.py'), 'w', encoding='utf-8') as fh:
                 fh.write('# refcheck liveness seed\n')
             eff_roots.append(os.path.join(st_dir, 'siblings'))
     except OSError as e:
@@ -1434,9 +1453,9 @@ def main():
         n_siblings -= 1
     st_caught = bool(st_src) and any(r[0] == st_src and st_needle in r[1] for r in findings)
     st_caught4 = (not st_sib) or (
-        any(r[0] == st_src and r[1] == '%s/present.py' % st_sib and 'sibling %s ->' % st_sib in r[2]
+        any(r[0] == st_src and r[1] == '%s/pkg/present.py' % st_sib and 'sibling %s ->' % st_sib in r[2]
             for r in weak)
-        and any(r[0] == st_src and r[1] == '%s/absent.py' % st_sib
+        and any(r[0] == st_src and r[1] == '%s/pkg/absent.py' % st_sib
                 and 'named in the prose and resolved' in r[2] for r in findings))
     findings, weak, skipped, placeheld, unchecked, undecided_markers, dropped_shapes = (
         [r for r in lst if r[0] != st_src] for lst in

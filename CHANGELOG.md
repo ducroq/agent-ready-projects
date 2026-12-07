@@ -22,6 +22,21 @@ All notable changes to the agent-ready-projects framework. Adopters can check th
      Tags let adopters `git checkout vX.Y.Z` to inspect a pinned version and
      `git diff vX.Y.Z..vX.Y+1.0 -- templates/` to preview an upgrade. -->
 
+## v1.57.1 (candidate, unreleased)
+
+**PATCH.** `audit-context` Step 4's checker, `tests/fixtures/reference-integrity/refcheck.py`, gave wrong findings on Windows (#395). No consumer has to act.
+
+### `refcheck.py` on Windows
+
+- **Nested references resolve.** The tree listings were written with the operating system's path separator, so on Windows `docs\guide.md` never matched a reference written `docs/guide.md`. Every listing entry is now written with `/`, and so are the doc-relative paths the report shows. The reporter's run went from 36 findings to 13 with this change.
+- **Documents are read as UTF-8.** They were read in the locale's encoding, which on Windows is a code page, so a UTF-8 project file with non-ASCII text was reported as not read. Setting `PYTHONUTF8=1` is no longer needed. Paths passed to and from `git` are UTF-8 as well. A document in another encoding, such as cp1252, is now reported under DOCUMENTS NOT READ on Windows, as it already was elsewhere.
+- **The report no longer stops on a character the console cannot encode.** Such a character is printed as an escape.
+- **The liveness self-test can see the separator defect.** Its seeded neighbour file is now nested one directory deep, so a listing with the wrong separator fails the self-test (exit 70). This needs a neighbouring repository in reach: with none, rung 4 is not seeded and the self-test cannot see it.
+
+Not run on Windows here. The separator and the encoding are simulated on Linux by fixture cases T77 to T79. Output on Linux is unchanged: old and new gave identical reports on this repository and four others.
+
+**Consumer notes.** No action required. On Windows, re-run Step 4: earlier findings below rung 1 may have been false.
+
 ## v1.57.0 (2026-12-06)
 
 **MINOR.** `review-changes` Step 3.1 now writes a deterministic check in the change under review, instead of filling a triage table (#397). No consumer has to act, so rule 1 of `templates/release.md` Step 2 does not fire. Writing the check is a new behaviour, so rule 2 makes it MINOR, on the v1.56.0 precedent.

@@ -424,7 +424,44 @@ else printf '  FAIL  T75 — TMPDIR inside the repo exited %s\n' "$t75_rc"; FAIL
 live_mutant "T72 a rung 4 that skips named siblings" "if sib in named_siblings():" "if False:"
 live_mutant "T73 a rung 4 that searches no sibling" "for s in named_siblings():" "for s in []:"
 live_mutant "T74 a rung 4 whose sibling listing is empty" \
-  "_listing_cache[s] = [str(q.relative_to(s)) for q in _tree(s)]" "_listing_cache[s] = []"
+  "_listing_cache[s] = [_rel(q, s) for q in _tree(s)]" "_listing_cache[s] = []"
+# T77 (#395): a listing built with the OS separator holds `pkg\present.py` on
+# Windows, and no nested reference resolves. The mutant writes that separator on
+# any OS; the nested liveness seed must then fail. It needs a reachable
+# neighbour: with none, rung 4 is not seeded and this defect passes liveness.
+live_mutant "T77 a tree listing written with backslashes" \
+  "return p.relative_to(base).as_posix()" "return p.relative_to(base).as_posix().replace('/', chr(92))"
+# T78 (#395): a UTF-8 document is read when the locale's encoding is not UTF-8
+# (a Windows code page; ASCII here). T79 kills the fix in a copy: the document
+# must then be reported as not read, which shows T78 can fail.
+U8="$WORK/u8"; mkdir -p "$U8/me/docs" "$U8/other"
+( cd "$U8" && git init -q me && git init -q other && : > me/docs/guide.md && : > other/o.py
+  printf 'Caf\303\251: see `docs/guide.md`.\n' > me/CLAUDE.md )
+u8run() { PYTHONCOERCECLOCALE=0 PYTHONUTF8=0 LC_ALL=C python3 "$1" --sibling-root "$U8" "$U8/me" CLAUDE.md 2>&1 || true; }
+if [ "$(PYTHONCOERCECLOCALE=0 PYTHONUTF8=0 LC_ALL=C python3 -c 'import locale; print(locale.getpreferredencoding(False).lower().replace("-", ""))')" = utf8 ]; then
+  printf '  SKIP  T78 T79 — this Python uses UTF-8 under LC_ALL=C, so the locale case cannot be seeded here\n'
+else
+  U8O="$(u8run refcheck.py)"
+  if grep -qF '== VERDICT: CLEAN' <<<"$U8O" && ! grep -qF 'DOCUMENTS NOT READ' <<<"$U8O" && ! grep -qF 'Traceback' <<<"$U8O"; then
+    printf '  PASS  T78 a UTF-8 document is read under a non-UTF-8 locale\n'
+  else printf '  FAIL  T78 — a UTF-8 document was not read under LC_ALL=C, or the report crashed\n'; FAIL=1; fi
+  U8D="$(mktemp -d)"; cp refcheck.py "$U8D/refcheck.py"
+  if ! python3 - "$U8D/refcheck.py" <<'EOF2'
+import sys, pathlib
+p = pathlib.Path(sys.argv[1]); s = p.read_text(encoding='utf-8')
+o = "return (pathlib.Path(root) / src).read_text(encoding='utf-8')"
+if s.count(o) != 1:
+    sys.exit('mutation site occurs %d times' % s.count(o))
+p.write_text(s.replace(o, "return (pathlib.Path(root) / src).read_text()"), encoding='utf-8')
+EOF2
+  then rm -rf "$U8D"; printf '  FAIL  T79 — mutation site moved\n'; FAIL=1
+  else
+    U8M="$(u8run "$U8D/refcheck.py")"
+    if grep -qF 'DOCUMENTS NOT READ' <<<"$U8M"; then printf '  PASS  T79 without the named encoding the document is reported as not read\n'
+    else printf '  FAIL  T79 — the mutant still read the document, so T78 proves nothing\n'; FAIL=1; fi
+  fi
+  rm -rf "$U8D"
+fi
 # --ext widens EVERY derived regex, not only EXT: the widened run must REPORT
 # the reference the default run only counted. A flag that set EXT alone would
 # print the same report as the default run — the wrapper failure #199 names.
