@@ -50,7 +50,7 @@ The source framework that teaches the layered memory method for AI coding agents
 - Commit route: branch + PR
 - Blocking checks: none
 - Preserve: the "If you were told only continue" directive, THE THROUGH-LINE, the Standing and Known-holes lines
-- Mandatory steps: `bash tests/lint/run.sh` (rules 14 and 15 read `memory/`)
+- Mandatory steps: `bash tests/lint/run.sh`, then `bash tests/lint/autoload-ratchet.sh . --update`
 
 ## Architecture
 
@@ -64,7 +64,7 @@ agent-ready-projects/
 ├── README.md                  <- Public-facing on-ramp
 ├── adopt.md                   <- Agent prompts: assess / adopt / update
 ├── CHANGELOG.md               <- Release notes; release process at top
-├── LICENSE                    <- MIT
+├── LICENSE
 ├── docs/
 │   ├── GUIDE.md               <- Full reference
 │   ├── verification-rationale.md
