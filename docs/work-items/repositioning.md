@@ -17,40 +17,16 @@ checkable repeats were already in memory), and EXP-005/006, pinned (#252): five 
 slim-downs (R1, R2, R3, R5, R6) as subjects, with EXP-004's controls narrowed to the other 11.
 Switch commits are in H-032. 2026-12-06 (engineer): R5 dropped, never switched, so four subjects remain. EXP-004 dropped: EXP-005 tests the same hypothesis.
 
-- [x] **Hand-check of 20 covered repeats, 2026-11-05**: yes 0, no 20, unclear 0. One rater, not blind.
-  13 were pipe filters, such as `grep -v` on another command's output, which no note could answer.
-  The other 7 needed live values or every use. So "covered" means named, not answered, and the
-  "notes get ignored" claim stays out of the pitch. Details: lab folder, `hand-check-2026-11-05.tsv`.
-- [x] **EXP-003 decided 2026-11-05 (owner): run it frozen, report both.** The parser counts pipe
-  filters as searches. Dropping them moves EXP-002's M1 from 13.2% to 10.3%; also dropping searches
-  of memory files (a rough path match) gives 7.0%, below the 10% bar that skips phase 2. Both are
-  after the fact. EXP-003's frozen result stays the official one. Beside it, report M1 and M2 with
-  `<stdin>` events removed, then with memory-file paths removed too, using the same match as
-  `hand-check-sample.py` in the lab folder.
-- [x] **EXP-003 run 2026-11-25: confirms EXP-002** (branch 4 in both). Pins passed, the instrument
-  check passed, and the parser was identical to `b77b45e`. 512 pooled main sessions; no event shared
-  with EXP-002. The parser only selects files before a cutoff, so it read a symlinked view of later files.
-  The frozen text sets no upper bound; files changed after the run began (19:15 that day) were skipped.
-  Artifact: `experiments/artifacts/exp003-grep-vs-memory.json` (its `experiment` field is hardcoded EXP-001).
-
-  | Count | M1, EXP-002 | M1, EXP-003 | M2, EXP-003 |
-  |---|---|---|---|
-  | Frozen (official) | 13.2% | 13.4% | 28.5% |
-  | No `<stdin>` (after the fact) | 10.3% | 9.96% | 29.8% |
-  | Nor memory files (after the fact) | 7.0% | 7.2% | 33.6% |
-  | Frozen parser, blob lines removed (after the fact) | not run | 13.6% | 29.2% |
-
-  Branch 4 means repeats are mostly absent from memory; it does not say a note would have helped (the
-  hand-check found 0 of 20). Without `<stdin>`, M1 sits on the 10% bar (9.96%; 10.3% with blob lines also
-  removed). Without memory files too, it is below the bar (7.2%; 7.5%). The blob-free rerun read 2,606
-  files against 2,611, because sessions still being written had passed the upper bound.
-- [x] **Parser defect found in the run**: newer transcripts hold `api-request-blob` entries that repeat
-  a tool call without a `cwd`. When one comes first, the parser keeps it and drops the real call (4,404
-  pooled main events lost). It does not change the branch. EXP-004 pins the same parser. Across all
-  repos, 72 of 911 main transcripts from before the cutoff hold such entries, against 559 of 564 after
-  it (`blob-count.sh` in the lab folder). R7 alone was not measured. Pooled, the defect lowers M1 by 0.3 points, so it may lean toward "holds".
-  Decided 2026-11-25 (owner): EXP-004 keeps its pinned parser. Report a second count with the blob
-  lines removed beside it. The frozen count decides.
+- [x] **EXP-001 to EXP-003, done 2026-11-25**: EXP-003 confirms EXP-002. Frozen counts: 13.4% of
+  searches repeat an earlier session, and 28.5% of checkable repeats were already in memory.
+  A hand-check (one rater, not blind) found 0 of 20 covered repeats that a note could have answered. So "covered" means
+  named, not answered, and the "notes get ignored" claim stays out of the pitch.
+- [x] **Parser defect, found 2026-11-25**: newer transcripts hold blob entries that hide real tool
+  calls. Pooled, the defect lowers M1 by 0.3 points, so it may lean toward "holds". The owner
+  decided that day, for EXP-004 only: keep the pinned parser and report a second count with the
+  blob lines removed; the frozen count decides. EXP-004 is dropped. EXP-005/006 pin the same
+  parser, and the same rule covers them (engineer, 2026-12-07). The after-the-fact counts and the defect's detail
+  are in the archive file under "EXP-001 to EXP-003 history".
 - [ ] **Open policy questions from the 2026-10-22 feedback; decide with EXP-005's result, not before**:
   a frozen/lite profile where not following every release is not drift; "never hand-maintain a
   number a script can derive"; curate/audit-context on a trigger, not every session; a
