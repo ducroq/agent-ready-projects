@@ -2,7 +2,7 @@
 stack: [e.g., Python 3.12, FastAPI, PostgreSQL]
 status: [Production | MVP | Prototype]
 repo: [e.g., github.com/org/project]
-framework: agent-ready-projects v1.52.2   # a NUMBER, not a status — never write "current" here; the framework's release cadence falsifies the adjective, not the pin
+framework: agent-ready-projects v1.57.0   # a NUMBER, not a status — never write "current" here; the framework's release cadence falsifies the adjective, not the pin
 ---
 
 # [Project Name]
@@ -38,8 +38,9 @@ framework: agent-ready-projects v1.52.2   # a NUMBER, not a status — never wri
 | Starting any session (framework drift) | Compare the `framework: agent-ready-projects vX.Y.Z` line in this file's header against https://github.com/ducroq/agent-ready-projects/blob/master/CHANGELOG.md (or local clone if present). If the project is behind the latest released version, briefly surface the drift to the user before starting work. `/update-drift`, or `templates/update-drift.md` <!-- placeholder --> pasted as a prompt, does this triage. Don't auto-update — adopting changes is the engineer's call. |
 | Making architectural decisions | `docs/adr/README.md` — decision index |
 | Changing deployment or infra | `docs/RUNBOOK.md` — operational how-to |
-| Stuck or debugging something weird | `memory/gotcha-log.md` — problem-fix archive |
+| Stuck or debugging something weird | `memory/gotcha-log.md` — problem-fix archive; log a fix when found |
 | **Before committing** | Diff-driven review, lenses chosen by what changed — `/review-changes` where your tool has skills, otherwise paste `templates/review-changes.md` <!-- placeholder --> as a prompt. This row is what fires it: nothing else prompts either party mid-flow. ⚠️ Since v1.40.0 it needs a per-repo **review profile** at `.claude/review-profile.md` — the same path whatever your tool, per `templates/README.md` <!-- placeholder -->. Copy `templates/review-profile.md` <!-- placeholder --> and fill it in; without one it STOPS rather than reviewing at LOW. |
+| A task is done, before clearing the context | `/savepoint`, or paste `templates/savepoint.md` <!-- placeholder -->. It reads this file's `## Savepoint` block and proposes one if absent. |
 | Ending a session | `memory/gotcha-log.md` — review, promote patterns, retire stale entries. Then `/curate`, or paste `templates/curate.md` <!-- placeholder -->. |
 | Periodic — monthly, after restructuring, and when cutting a release | `/audit-context` (structural health across the layers) and `/release` (bump classification, preconditions, changelog draft; stops before tagging), or paste `templates/audit-context.md` <!-- placeholder --> / `templates/release.md` <!-- placeholder --> |
 <!-- Optional: add if you're using the workflow checklists from templates/checklists/

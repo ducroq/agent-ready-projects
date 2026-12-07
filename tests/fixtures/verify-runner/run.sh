@@ -598,7 +598,7 @@ ablate A3-pipe-unescape  "table-cell pipe un-escaping"     '/a table cell escape
 ablate A4-stdin-closed   "closing each command's stdin"    's|</dev/null ||'                    drain:
 # A5 also removes the timeout, because both live on one line. That confound is why
 # M1/M1a exist: the timeout is ablated separately, so neither guard rests on this row.
-ablate A5-subshell       "the per-command subshell"        's|\${TO:-} bash -c "\$cmd" </dev/null >"\$OUTF"|eval "\$cmd" >"\$OUTF"|' nosummary:
+ablate A5-subshell       "the per-command subshell"        's|( cd "\${home:-.}" \&\& exec \${TO:-} bash -c "\$cmd" ) </dev/null >"\$OUTF"|eval "\$cmd" >"\$OUTF"|' nosummary:
 ablate A6-empty-error    "scoring silence as ERROR"        '/no output — it proved nothing/d'   row:p06=PASS
 # p10's marker sits *after* its redirect, so a truncated p10 is not merely
 # misclassified — it stops being recognizable as p10 at all. The consequence
@@ -641,6 +641,93 @@ ablate A27-delim-pipe    "requiring a pipe in the delimiter row" 's|isdelim(\$(0
 ablate A29-table-end     "ending a table at its last row"   '/a table ends at its last row/d'    notrow:p33=PASS ctl:c00,z99
 ablate A30-unterminated  "reporting an unterminated fence"  '/and never closed/d' 'norow:a fence opened' ctl:c00,z99,m02
 ablate A28-fail-exact    "matching the legacy word exactly" '/this framework taught/s|FAIL)|FAIL*)|' row:p31=FAIL
+
+echo
+echo "probe-writing notes (each prints only on a probe with the defect):"
+LINTF="$WORK/lint.md"
+cat > "$LINTF" <<'LEOF'
+- w1 <!-- verify: git rev-parse vNOPE-w1 >/dev/null 2>&1 && echo w1-OK || echo w1-NOTAG -->
+- w2 <!-- verify: true && echo w2-ok || { echo w2-missing; exit 1; } -->
+- g1 <!-- verify: ! grep -rq zzqq /nonexistent-g1 && echo g1-absent -->
+- g2 <!-- verify: [ -d /nonexistent-g2 ] || { echo "CANNOT VERIFY: g2 absent"; exit 0; }; ! grep -rq zzqq /nonexistent-g2 && echo g2-absent -->
+- g3 <!-- verify: ! grep -rq zzqq-g3 . && echo g3-relative -->
+- g4 <!-- verify: d=/nonexistent-g4; ! grep -rq zzqq "$d" && echo g4-variable -->
+- g5 <!-- verify: ! grep --recursive -q zzqq /nonexistent-g5 && echo g5-longopt -->
+- g7 <!-- verify: ! grep -rq zzqq-g7 . | awk '{print $1}'; echo g7-awkvar -->
+- g8 <!-- verify: ! grep -rq zzqq /nonexistent-g8 && cd /tmp && echo g8-cdafter -->
+- g6 <!-- verify: cd /nonexistent-g6 2>/dev/null && ! grep -rq zzqq . && echo g6-cd || { echo "CANNOT VERIFY: g6"; exit 0; } -->
+LEOF
+note_after() {  # note_after <output> <marker>: the note lines printed under that row
+  awk -v m="$2" '/ :: /{on = index($0, m) > 0; next} on && /^                 ! /' <<<"$1"
+}
+lint_case() {  # lint_case <output> <marker> <needle-or-empty> <label>
+  local got; got="$(note_after "$1" "$2")"
+  if [ -n "$3" ]; then grep -qF -- "$3" <<<"$got" && printf '  PASS  %s\n' "$4" || { printf '  FAIL  %s\n' "$4"; FAIL=1; }
+  else [ -z "$got" ] && printf '  PASS  %s\n' "$4" || { printf '  FAIL  %s (got: %s)\n' "$4" "$got"; FAIL=1; }; fi
+}
+LOUT="$(cd "$WORK" && bash "$RUNNER" "$LINTF" 2>&1)"
+grep -qF 'ran 10 of 10' <<<"$LOUT" || { printf '  FAIL  lint seeds: not all 10 ran\n'; FAIL=1; }
+lint_case "$LOUT" w1-OK  'word verdict'  'N1 `&& echo X || echo Y` gets the word-verdict note'
+lint_case "$LOUT" w2-ok  ''              'N1b a failing branch that exits non-zero gets no note'
+lint_case "$LOUT" g1-abs 'unguarded'     'N2 a recursive grep on an absolute, unguarded path gets the guard note'
+lint_case "$LOUT" g2-abs ''              'N2b the guarded form gets no note'
+lint_case "$LOUT" g3-rel ''              'N2c a relative-path grep gets no note'
+lint_case "$LOUT" g4-var 'unguarded'     'N2e a variable-held target gets the guard note'
+lint_case "$LOUT" g5-lon 'unguarded'     'N2f --recursive gets the guard note'
+grep -qF 'CANNOT VERIFY: g6' <<<"$LOUT" && lint_case "$LOUT" 'echo g6-cd' '' 'N2g cd ... && guards the grep: no note' || { printf '  FAIL  N2g seed did not run as designed\n'; FAIL=1; }
+lint_case "$LOUT" g7-awk ''              'N2h a $ in a later pipeline stage is not the grep target: no note'
+lint_case "$LOUT" g8-cda 'unguarded'     'N2i a cd AFTER the grep guards nothing: note'
+grep -qF '! NOTE (5): a probe shape' <<<"$LOUT" && printf '  PASS  N3 the closing lines count the notes and say to rewrite the probe\n' || { printf '  FAIL  N3 closing note line missing or miscounted\n'; FAIL=1; }
+printf -- '- w2 <!-- verify: true \&\& echo w2-ok -->\n' > "$WORK/clean.md"
+grep -qF '! NOTE (' <<<"$(cd "$WORK" && bash "$RUNNER" "$WORK/clean.md" 2>&1)" && { printf '  FAIL  N3b the closing note prints on a run with no noted probe\n'; FAIL=1; } || printf '  PASS  N3b no closing note without a noted probe\n'
+grep -qF '[ -d DIR ] || { echo "CANNOT VERIFY: DIR absent"; exit 0; }' <<<"$LOUT" \
+  && printf '  PASS  N2d the guard note carries the guard to copy\n' || { printf '  FAIL  N2d the guard note lost its example\n'; FAIL=1; }
+# Mutant: the notes never print. N1 and N2 must go red.
+sed 's|^  lint "\$cmd"$|  :|' "$RUNNER" > "$WORK/nolint.sh"
+if cmp -s "$WORK/nolint.sh" "$RUNNER"; then printf '  FAIL  mutant N: its site has moved\n'; FAIL=1
+else MOUT="$(cd "$WORK" && bash "$WORK/nolint.sh" "$LINTF" 2>&1)"
+  if [ -z "$(note_after "$MOUT" w1-OK)" ] && [ -z "$(note_after "$MOUT" g1-abs)" ] && grep -qF 'ran 10 of 10' <<<"$MOUT"; then
+    printf '  PASS  mutant N: with the call removed, both notes are absent (N1/N2 would go red)\n'
+  else printf '  FAIL  mutant N: notes survived removing the call\n'; FAIL=1; fi
+fi
+
+echo
+echo "where a probe runs (#305): the repo that holds its file, not the runner's cwd:"
+G="git -c user.name=t -c user.email=t@t -c init.defaultBranch=m -c advice.detachedHead=false"
+R="$WORK/repo"; mkdir -p "$R"; $G -C "$R" init -q
+printf 'stamp main\n- s <!-- verify: grep -q "^stamp wt" STAMP.txt && echo saw-wt || { echo "saw: $(cat STAMP.txt)"; exit 1; } -->\n' > "$R/STAMP.txt"
+printf 'memory/\n' > "$R/.gitignore"; $G -C "$R" add -A; $G -C "$R" commit -qm i
+$G -C "$R" worktree add -q "$WORK/wt" 2>/dev/null; sed -i.bak 's/^stamp main/stamp wt/' "$WORK/wt/STAMP.txt"
+mkdir -p "$R/memory"; $G -C "$R/memory" init -q
+printf -- '- n <!-- verify: [ -f STAMP.txt ] && echo at-outer || { echo "at: $PWD"; exit 1; } -->\n' > "$R/memory/M.md"
+D="$WORK/dot"; mkdir -p "$D/repos/proj"; $G -C "$D" init -q; printf '*\n' > "$D/.gitignore"
+$G -C "$D/repos/proj" init -q; : > "$D/repos/proj/HERE"
+printf -- '- d <!-- verify: [ -f HERE ] && echo at-clone || { echo "at: $PWD"; exit 1; } -->\n' > "$D/repos/proj/D.md"
+printf -- '- o <!-- verify: [ -f STAMP.txt ] && echo in-cwd || { echo "at: $PWD"; exit 1; } -->\n' > "$WORK/plain.md"
+wcase() {  # wcase <runner> <cwd> <file> <marker> <label>
+  local out; out="$(cd "$2" && bash "$1" "$3" 2>&1)"
+  grep -q "^${4//./[.]}" <<<"$out" && printf '  PASS  %s\n' "$5" || { printf '  FAIL  %s\n%s\n' "$5" "$out"; FAIL=1; }
+}
+wcase "$RUNNER" "$R"   "$WORK/wt/STAMP.txt" "PASS           $WORK/wt"      'W1 run from the main checkout, a worktree file probes the worktree'
+wcase "$RUNNER" "$WORK" "$R/memory/M.md"    "PASS           $R/memory"    'W2 a nested git whose directory an outer ignore rule names runs at the outer root'
+wcase "$RUNNER" "$R"   "$WORK/plain.md"     "PASS           $WORK/plain" 'W3 a file outside git runs in the current directory'
+wcase "$RUNNER" "$WORK" "$D/repos/proj/D.md" "PASS           $D/repos/proj" 'W5 a clone under a dotfiles repo that ignores * stays in the clone'
+wcase "$RUNNER" "$R"   "$WORK/wt/STAMP.txt" 'RUNS IN'   'W4 a probe run away from the cwd says where it ran'
+# Mutant: probes run in the cwd again. W1 must go red.
+sed 's|( cd "${home:-.}" \&\& exec|( exec|' "$RUNNER" > "$WORK/nohome.sh"
+if cmp -s "$WORK/nohome.sh" "$RUNNER"; then printf '  FAIL  mutant W: its site has moved\n'; FAIL=1
+elif ! grep -A1 "^FAIL " <<<"$(cd "$R" && bash "$WORK/nohome.sh" "$WORK/wt/STAMP.txt" 2>&1)" | grep -q "^  *saw: stamp main"; then printf '  FAIL  mutant W: the worktree probe passed without the cd\n'; FAIL=1
+else printf '  PASS  mutant W: without the cd, the worktree probe reads the main checkout (W1 would go red)\n'; fi
+# Mutant: no climb out of a nested git. W2 must go red.
+sed 's|names_dir "\$_d" "\$_p"; do|false; do|' "$RUNNER" > "$WORK/noclimb.sh"
+if cmp -s "$WORK/noclimb.sh" "$RUNNER"; then printf '  FAIL  mutant C: its site has moved\n'; FAIL=1
+elif ! grep -A1 "^FAIL " <<<"$(cd "$WORK" && bash "$WORK/noclimb.sh" "$R/memory/M.md" 2>&1)" | grep -q "^  *at: $R/memory$"; then printf '  FAIL  mutant C: the nested probe reached the outer root without the climb\n'; FAIL=1
+else printf '  PASS  mutant C: without the climb, the nested probe runs in memory/ (W2 would go red)\n'; fi
+# Mutant: climb on any ignore rule, even `*`. W5 must go red.
+sed 's|names_dir "\$_d" "\$_p"; do|git -C "$_p" check-ignore -q "$_d"; do|' "$RUNNER" > "$WORK/anyign.sh"
+if cmp -s "$WORK/anyign.sh" "$RUNNER"; then printf '  FAIL  mutant I: its site has moved\n'; FAIL=1
+elif ! grep -A1 "^FAIL " <<<"$(cd "$WORK" && bash "$WORK/anyign.sh" "$D/repos/proj/D.md" 2>&1)" | grep -q "^  *at: $D$"; then printf '  FAIL  mutant I: the clone probe did not climb to the dotfiles root\n'; FAIL=1
+else printf '  PASS  mutant I: climbing on a wildcard puts the clone probe at the dotfiles root (W5 would go red)\n'; fi
 
 echo
 if [ $FAIL -eq 0 ]; then echo "All verify-runner fixture cases passed."; else echo "Fixture failures above."; fi

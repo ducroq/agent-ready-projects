@@ -223,7 +223,7 @@ Measured across the two estates on one evening: a fixture reporting **26/26 case
 
 **Run the shipped runner; do not write one on the spot.** Hand-written runners have reported a clean pass while checking nothing, in six separate ways. `scripts/verify-runner.sh` in this framework's clone handles all six. Run it **from the repo root**, with **absolute paths**, and include the project file (`CLAUDE.md`, `AGENTS.md`, or whatever your tool's naming map calls it):
 
-Each probe runs with `bash -c` in the current directory, so a relative path in a probe depends on where you stand. Pass every file that holds a probe: a probe in a file you skip is never checked.
+Each probe runs with `bash -c` at the root of the repo that holds its file (#305). A linked worktree is its own root. A nested git runs at the outer root only when an outer ignore rule names its directory, such as `/memory/` for a `memory/` with its own history; a dotfiles `~` ignoring `*` does not pull a clone up to `~`. A file outside git runs in the current directory, so a relative path in its probe depends on where you stand. Before #305 every probe ran in the current directory, and a worktree's stamp probe run from the main checkout passed on the main checkout's stamp. Pass every file that holds a probe: a probe in a file you skip is never checked.
 
 **Zero commands extracted is a defect, never a pass** — and so is a count the reader cannot account for. The `ran N of M` line reconciles commands run against `<!--`-shaped annotations in the same files; account for the difference item by item. Documentation of the syntax — code spans, fenced examples — is the expected explanation; an annotation the extractor could not see is a bug in the annotation or in the runner. The exit status says which case you are in: **2** means the run itself cannot be trusted — no files given, an operand that is not a readable file, nothing extracted, or nothing that produced a verdict because every annotation was manual or unreachable — **1** means a claim failed, errored or was malformed, and **0** means everything reachable checked out. Do not report a run you did not read the exit status of. **Count the rows you received against that line too**: only the reader can see a capture that lost rows — 77 of 109, once, under tmpfs pressure (#152).
 
@@ -246,7 +246,16 @@ The four disposition-table rows whose cells were shortened, as they read before:
 
 #### Writing a verify command
 
-`curate` links here for these rules, the one place this file carries instructions: they are needed only when writing a probe, and every run would otherwise pay for them. The skill keeps "run it once" and "print on success, fail with a non-zero exit".
+`curate` links here for these rules, the one place this file carries instructions: they are needed mostly when writing a probe, and every run would otherwise pay for them. The skill keeps "run it once", "print on success, fail with a non-zero exit", that a negative or a count is a state claim, its guard in one line, and the proxy warning. The full four ways and the target guard moved here on 2026-11-28.
+
+**Four ways an annotation passes while its claim is false**: a terse restatement of the argued list above, kept here as instructions.
+
+- **The probe asserts a PROXY.** `ls-remote | grep -q .` proves *some* tag exists, not the one claimed. Anchor the probe to the exact thing claimed.
+- **The check was never tight.** Remove the thing the check exists to catch and confirm it turns red; reading cannot answer this.
+- **The count travels and the enumeration does not.** Move the enumeration with the number, or make the number a probe.
+- **A state report decays.** Write state in the tense of what has actually run, and date it.
+
+**A negative existence claim, or a count, needs a probe that fails loudly if the thing turns out to exist. Guard the target first**, because `grep -rq` on a path that no longer exists returns "not found" and certifies the claim: `if [ ! -d /abs/path/other-repo ]; then echo "CANNOT VERIFY: repo not at that path"; elif grep -rq 'pattern' /abs/path/other-repo; then echo "CLAIM REFUTED: it exists"; exit 1; else echo "still absent"; fi`.
 
 **Writing a verify command — it has to survive two syntaxes it is not written in.** The body sits inside an HTML comment, inside markdown, and shell is hostile to both. Check each command against the rules below, then **run it once, at the moment you write it**. A verify command that fails on day one is worthless; one that cannot be *extracted* is worse than none, because it reports nothing while looking like it ran.
 
@@ -295,21 +304,9 @@ Deprecated: a first line exactly `FAIL` with exit 0 is scored FAIL. Rewrite such
 
 #### Step 0, sub-steps 4 to 6
 
-4. **Index self-consistency**: Every check above compares the index to something *outside* it — gotcha ages, a verify probe, a hypothesis deadline. None asks whether the index agrees with itself, so two entries can assert opposite things indefinitely while each passes every check individually: both paths resolve, both files are fresh, neither is tagged as a state claim.
+**Evidence moved out of sub-step 6 (2026-11-15).** A template-sized project file is about 6k characters; one adopter's reached 35k. For one adopter, the instruction-loaded files were bigger than everything auto-loaded. On one adopter's trim that passed every `grep -F` check, a fresh reader comparing old and new found about 30 operative clauses missing or weakened (#256).
 
-This is worse than an ordinary stale entry. A stale entry is wrong; **a self-contradicting index is wrong while also carrying its own correction**, so which version an agent acts on depends on read order rather than on evidence. Where the index is always-loaded — the `@memory/MEMORY.md` import in `templates/memory-index.md` — both versions enter every session's context.
-
-`-o` with `-n` and `sort -u` counts an id **once per line**, so an entry that repeats `#34` four times is not a cluster of one. The optional prefix keeps a qualified id distinct: `adopterrepo#76` and a local `#76` are different trackers and must not be reconciled with each other. Read the surviving entries *together*, not in place. Known false positive: a six-digit hex colour reads as an id — discard it on sight. **An empty result with no index at that path is not a clean index**, which is why the guard prints rather than staying silent.
-
-- **The idea generalises to any stable identifier — the command does not.** For `ADR-023`, `GH-88` or `PROJ-45`, change the pattern (`[A-Za-z]+-[0-9]+`) and re-check what it matches before trusting the output.
-
-- ⚠️ **The entity pass was RETIRED in v1.45.0** — a pairwise read of the whole index, unbounded by anything but the index's size, which had **never found a contradicting pair**, including in the dog-food run that shipped it. The identifier grep above is one command and stays. Do not re-add the pairwise read without a pair to point at.
-
-- **Distinguish a contradiction from a recorded correction.** An entry that *names* the claim it supersedes and dates it — "this row asserted the opposite until 2026-08-11 and was false" — is correct practice, not a defect; the index is allowed to remember being wrong. A contradiction is two entries each asserting their version *without reference to the other*, so a reader has no way to tell which came second. If you cannot tell, say so and surface both.
-
-- **Report the contradicting pair verbatim and do not pick a winner from the text.** The more emphatic entry is not the more likely one; in the founding instance the false entry was the emphatic one *and* told the reader not to re-check. Resolve by measuring — whichever claim can be probed, probe it — and if neither can be, surface both to the engineer as an open question rather than deleting one.
-
-- This is model judgement, not a deterministic check. It is bounded only if the index is small: if it exceeds the ~200 lines `templates/memory-index.md` warns about, or the size budget in sub-step 6, report that as the finding and run the identifier pass alone.
+4. **RETIRED (#367): index self-consistency.** Three `curate` runs in this repo found no contradicting pair; the full text is in git history before the #367 cut.
 
 5. **Hypothesis log surface**: If a hypothesis log exists, scan its `## Open` section. **Check both `memory/hypothesis-log.md` and `docs/hypothesis-log.md`** — projects put it in either, so a single-path check silently scans nothing. For each entry:
 
@@ -369,11 +366,9 @@ A promoted pattern that recurs means the promotion did not take: the lesson is w
 
 **Don't accrete session narrative onto the project file footer.** Session-level "what happened today" belongs in `memory/project_session_YYYY_MM_DD.md`, with a one-line pointer added to `MEMORY.md`. The project file is structural context (constraints, architecture, key paths) — appending session footers there bloats it past the 40k Claude Code perf threshold within ~7 sessions and duplicates what the index already holds. If a previous workflow left footer blocks behind, Step 0 sub-step 6 catches and trims them.
 
-### Step 4 — Doc sync check
+### Step 4 — Work-item check
 
-Check whether key docs reflect the current repo state. Code changes during a session can leave docs stale — this step catches drift that inline updates missed.
-
-2. **Project file Key Commands / How to Work Here**: Verify commands still match actual CLI flags and defaults. Flag any mismatches (e.g., a renamed flag, a changed default).
+The doc sync checks (Architecture, commands, runbook) were retired in #367: three runs in this repo, no catch lint had not already made. The work-item check stayed, because it is the only step that closes a work item.
 
 ### Step 5 — Verify references
 
@@ -382,8 +377,6 @@ Check whether key docs reflect the current repo state. Code changes during a ses
 ### Step 6 — Report
 
 - **Verification**: State claims checked — N passed, N failed, N unverified, N errored, N manual check needed, N cannot verify, N malformed (from Step 0). Report all seven numbers even when they are zero; a disposition omitted because it was empty is indistinguishable from one that was never checked. Carry the runner's reconciliation line and its exit status through too — **N commands run of M annotations** — and say what the difference was. Seven zeroes and no reconciliation is the shape of a step that did not run
-
-- **Index self-consistency**: N identifiers cited by more than one *entry*, and N contradicting pairs among them (from Step 0). Report both. Zero pairs out of zero clusters means the check found nothing to compare, which is not the same as an index that agrees with itself — say which one it was. ⚠️ **Do not report a disposition for the entity pass**; it was retired in v1.45.0, and inventing one — or re-running the pairwise read to have something to say — is what that retirement forbids. Quote any pair verbatim and leave it unresolved unless a probe settled it
 
 - **Gotchas**: New entries added, entries resolved or promoted, and **N promoted patterns re-checked, N recurred** (from Step 2). Report both numbers even when the second is zero — "checked, nothing recurred" and "never checked" are otherwise indistinguishable, which is the failure the Occurrences column exists to prevent. Name any pattern that recurred *after* promotion; that is the signal the promotion did not take
 

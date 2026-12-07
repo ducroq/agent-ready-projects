@@ -159,6 +159,24 @@ m_paid_for() { printf 'aaaaaaaaaaaaaaaaaaaaaa\n' > "$1/templates/one.md"   # 11 
                printf 'b\n' > "$1/templates/two.md"; }                      # 21 -> 2
 run_case N4-growth-paid-for-by-shrink HIT "UNDER budget" m_paid_for
 
+# An unlocked shrink waits for the release while a candidate block is open
+# (gotcha "Ratchet locked mid-change", x13). Dated top block: it fails again.
+# A candidate heading inside a fence must not open one.
+m_shrink_candidate() { printf 'b\n' > "$1/templates/two.md"
+  printf '# Changelog\n\n## Candidate (unreleased)\n\n## v1.0.0 (2026-01-01)\n' > "$1/CHANGELOG.md"; }
+run_case N7-unlocked-shrink-with-candidate-open CLEAN "" m_shrink_candidate
+m_shrink_dated() { printf 'b\n' > "$1/templates/two.md"
+  printf '# Changelog\n\n```\n## v9.9.9 (candidate, unreleased)\n```\n\n## v1.0.0 (2026-01-01)\n' > "$1/CHANGELOG.md"; }
+run_case P9-unlocked-shrink-after-release HIT "UNDER budget" m_shrink_dated
+m_grow_candidate() { printf 'aaaaaaaaaaaaaaaaaaaaaa\n' > "$1/templates/one.md"
+  printf '## v1.1.0 (candidate, unreleased)\n' > "$1/CHANGELOG.md"; }
+run_case P10-growth-over-budget-with-candidate-open HIT "OVER BUDGET" m_grow_candidate
+# Only the first heading counts, and a dated heading is never a candidate,
+# whatever its title says. (No CHANGELOG.md at all is N4 above: strict.)
+m_shrink_dated_above() { printf 'b\n' > "$1/templates/two.md"
+  printf '## v1.1.0 (2026-02-01) fixes an unreleased-config bug\n\n## Candidate (unreleased)\n' > "$1/CHANGELOG.md"; }
+run_case P11-dated-top-block-names-unreleased HIT "UNDER budget" m_shrink_dated_above
+
 echo
 echo "structural:"
 # A missing baseline must refuse loudly rather than report a clean tree.
@@ -248,6 +266,12 @@ ablate recursive-scan 'templates" -name '"'"'*.md'"'"' -type f' 'templates" -max
 # "mutant changed nothing" for a mutant that changed exactly what it should.
 # An empty needle is a check that cannot fail — lint rule 10's own subject.
 ablate spill-report 'payment MOVED bytes' 'payment did nothing at all' m_moved '!payment MOVED bytes'
+
+# The release-time lock: a gate that reads every tree as a candidate never locks,
+# and one that reads a fenced example heading as the top block is fooled by docs.
+ablate candidate-always-open 'if candidate_open; then' 'if true; then' m_shrink_dated '!lock the reduction in'
+ablate candidate-date-excluded '&& $0 !~ /[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]/' '' m_shrink_dated_above '!lock the reduction in'
+ablate candidate-fence-skip '/^(```|~~~)/ { fence = !fence; next }' '/^NOFENCE/ { next }' m_shrink_dated '!lock the reduction in'
 
 echo
 if [ $FAIL -eq 0 ]; then echo "All size-ratchet fixture cases passed."; else echo "Fixture failures above."; fi

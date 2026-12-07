@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Reference implementation of audit-context Step 4 (reference integrity).
 
-    python3 refcheck.py [--legacy] [--sibling-root DIR] [--ext a,b] <repo-root> <doc> [<doc> ...]
+    python3 refcheck.py [--legacy] [--verbose] [--sibling-root DIR] [--ext a,b] <repo-root> <doc> [<doc> ...]
 
 This exists so that a change to Step 4 can be *tested* rather than asserted.
 Run run.sh in this directory to exercise it against a fixture that seeds the
@@ -24,8 +24,11 @@ and no Step 4 at all. The last fallback written omitted the report-shape split a
 silently reproduced the v1.15.0 defect it replaced, which is why none is written
 here rather than a bad one (#185).
 
-Where the skill still states behaviour in its own words -- the three-outcome
-verdict, the report sections -- the skill is normative and this file implements it.
+Since #332 the report explains itself: each section with members prints its own
+legend, and an exit-2 verdict prints how to report and gate it. The skill names the
+three outcomes and the exit codes; what a section means is stated HERE, in the
+output, and a legend is normative for the agent reading it. Change one only with
+a fixture row asserting it (run.sh L1-L5).
 The extraction and resolution RULES are no longer stated there at all: they moved
 to SPEC.md beside this code at v1.40.0, and SPEC.md defers to the script.
 
@@ -36,6 +39,12 @@ EXTRACTED (shapes outside the population, each labelled — #122), UNCONFIRMED
 and — only when they apply — DOCUMENTS NOT READ and REFERENCES NOT EXTRACTED
 (backticked references in an unlisted extension, counted — #199).
 LINKED WORKTREES NOT SEARCHED prints only when a walk left one out (#277).
+By default (#306) PATH SHAPES NOT EXTRACTED, both SKIPPED sections and LINK URLs
+NOT CHECKED print their header and count only; `--verbose` lists their rows.
+Every other section lists in full either way.
+On the default path a LIVENESS line always prints: the run seeds its own fabricated path (and,
+with a real neighbour reachable, a throwaway neighbour with a present and an absent path
+for rung 4) and, if any is ruled wrongly, exits 70 (CHECKER NOT ALIVE), overriding the verdict.
 The RUNG 4 COVERAGE line always prints; only its explanatory body is conditional
 on there being no neighbour (#97). On the default path a VERDICT line closes the report and
 names the exit status, so the two cannot drift apart unnoticed; `--legacy` is a
@@ -48,7 +57,8 @@ but something was left undecided, because rung 4 had no neighbouring repo to run
 against (#93). **2 is still non-zero** — a gate written as `refcheck.py ... && ...`
 behaves exactly as it did before, and only a caller that opts in
 (`|| [ $? -eq 2 ]`) accepts an undecided run. A usage error exits **64**
-(`EX_USAGE`), so a typo'd flag cannot be read as either verdict.
+(`EX_USAGE`), so a typo'd flag cannot be read as either verdict. **70**
+(`EX_SOFTWARE`): the liveness self-test failed or could not run, so no verdict stands.
 
 **Backticked paths and markdown-link URLs are extracted; a bare prose path is
 not.** A link's *label* is a display name and is masked before extraction, while
@@ -61,6 +71,9 @@ check that DOCUMENTS NOT READ is absent, before reading empty as passing.
 import re
 import sys
 import pathlib
+import os
+import shutil
+import tempfile
 
 # The verdict a reference gets when every rung that could run has run and none
 # of them could rule on it, because rung 4 needs a neighbouring repo on disk and
@@ -1284,6 +1297,13 @@ def main():
     legacy = '--legacy' in argv
     if legacy:
         argv.remove('--legacy')
+    # #306 — the sections that are neither defects nor undecided print a count
+    # only; this lists their rows. FINDINGS, UNCONFIRMED and RESOLVED BELOW
+    # RUNG 1 (the skill requires those visible, for wrong-twin spotting) list
+    # in full either way.
+    verbose = '--verbose' in argv
+    while '--verbose' in argv:
+        argv.remove('--verbose')
     # `check()` has always accepted explicit sibling roots; nothing could pass
     # them. Without that, the search is root.parent and root.parent.parent, so a
     # fixture built under the system temp dir adopts every git repo sitting in
@@ -1335,7 +1355,7 @@ def main():
             sys.exit(_usage('unrecognised option: %s' % a))
     if len(argv) < 2:
         sys.exit(_usage(
-            'usage: refcheck.py [--legacy] [--sibling-root DIR] [--ext a,b] <repo-root> <doc> [<doc> ...]\n'
+            'usage: refcheck.py [--legacy] [--verbose] [--sibling-root DIR] [--ext a,b] <repo-root> <doc> [<doc> ...]\n'
             '  e.g. refcheck.py . CLAUDE.md memory/MEMORY.md'))
     root, sources = argv[0], argv[1:]
 
@@ -1349,8 +1369,82 @@ def main():
         print(f"  TOTAL ITEMS PUT TO A HUMAN: {len(reports) + len(stale)}")
         return 0
 
-    (findings, weak, skipped, placeheld, unknown, missing, n_siblings, unchecked,
-     undecided_markers, dropped_shapes, cost, ignored_hits) = check(root, sources, sibling_roots)
+    # Liveness self-test: one extra document holding fabricated paths rides along
+    # in the SAME check() call (one tree walk), is asserted reported, then removed
+    # from every section. Replaces Step 4's manual "seed a break and re-run": a
+    # run that finds nothing cannot otherwise tell a working check from a dead one.
+    #
+    # Rung 4, only when a real neighbour is reachable (so coverage reporting is
+    # unchanged): a throwaway sibling repo with a random name and one file is added
+    # as an extra sibling root. The seed names it and cites one PRESENT and one
+    # ABSENT path in it. Only a rung 4 that searched it resolves the first, and
+    # only one that searched and missed gives the second its "named in the prose
+    # and resolved" reason. A random name cannot collide with prose or with a
+    # real repo, and costs no walk of a real neighbour (round-2 review).
+    st_dir, st_src = None, None
+    st_needle = 'refcheck-selftest-%s/never_here.py' % os.urandom(4).hex()
+    rt = pathlib.Path(root).resolve()
+    eff_roots = list(sibling_roots or [rt.parent, rt.parent.parent])
+    has_real = any(_is_repo_dir(sp) and sp.resolve() != rt
+                   for cand in eff_roots for pat in ('*', '*/*')
+                   for sp in pathlib.Path(cand).glob(pat))
+    st_sib = 'rcselftest%s' % os.urandom(4).hex() if has_real else None
+    st_sib_skip = None
+    try:
+        # The seed must live OUTSIDE the audited tree: a TMPDIR inside the repo
+        # (a common CI pattern) put the throwaway sibling in the walk, where it
+        # resolved locally and failed a healthy checker (round-3 review).
+        for base in (None, '/tmp', '/var/tmp', str(rt.parent)):
+            try:
+                st_dir = tempfile.mkdtemp(prefix='refcheck-selftest-', dir=base)
+            except OSError:
+                continue
+            if rt not in pathlib.Path(st_dir).resolve().parents:
+                break
+            shutil.rmtree(st_dir, ignore_errors=True)
+            st_dir = None
+        if st_dir is None:
+            st_dir = tempfile.mkdtemp(prefix='refcheck-selftest-')
+            if st_sib:
+                st_sib, st_sib_skip = None, 'no temp dir outside the audited repo'
+        st_src = os.path.join(st_dir, 'SELFTEST.md')
+        with open(st_src, 'w') as fh:
+            fh.write('Seeded by refcheck itself: `%s`\n' % st_needle)
+            if st_sib:
+                fh.write('\n\nAlso in %s: `%s/present.py`\n' % (st_sib, st_sib))
+                fh.write('\n\nAlso in %s: `%s/absent.py`\n' % (st_sib, st_sib))
+        if st_sib:
+            sib = os.path.join(st_dir, 'siblings', st_sib)
+            os.makedirs(os.path.join(sib, '.git'))
+            with open(os.path.join(sib, 'present.py'), 'w') as fh:
+                fh.write('# refcheck liveness seed\n')
+            eff_roots.append(os.path.join(st_dir, 'siblings'))
+    except OSError as e:
+        print('== LIVENESS NOT RUN: could not write the seed (%s) ==' % e)
+        st_src = st_sib = None
+    try:
+        (findings, weak, skipped, placeheld, unknown, missing, n_siblings, unchecked,
+         undecided_markers, dropped_shapes, cost, ignored_hits) = check(
+             root, sources + ([st_src] if st_src else []),
+             eff_roots if st_sib else sibling_roots)
+    finally:
+        if st_dir:
+            shutil.rmtree(st_dir, ignore_errors=True)
+    if st_sib:
+        n_siblings -= 1
+    st_caught = bool(st_src) and any(r[0] == st_src and st_needle in r[1] for r in findings)
+    st_caught4 = (not st_sib) or (
+        any(r[0] == st_src and r[1] == '%s/present.py' % st_sib and 'sibling %s ->' % st_sib in r[2]
+            for r in weak)
+        and any(r[0] == st_src and r[1] == '%s/absent.py' % st_sib
+                and 'named in the prose and resolved' in r[2] for r in findings))
+    findings, weak, skipped, placeheld, unchecked, undecided_markers, dropped_shapes = (
+        [r for r in lst if r[0] != st_src] for lst in
+        (findings, weak, skipped, placeheld, unchecked, undecided_markers, dropped_shapes))
+    missing = [m for m in missing if m != st_src]
+    if ignored_hits:
+        ignored_hits = {d: [h for h in v if h[0] != st_src] for d, v in ignored_hits.items()}
+        ignored_hits = {d: v for d, v in ignored_hits.items() if v}
 
     # State rung 4's coverage as a fact rather than inferring a verdict per
     # reference. We cannot tell which unresolved paths a sibling would have
@@ -1384,7 +1478,16 @@ def main():
         for e in sorted(cost, key=lambda k: (-cost[k], k)):
             print(f"  .{e:12s} {cost[e]}")
         print(f"  total: {sum(cost.values())} — none of these was checked. "
-              f"Widen with --ext {','.join(sorted(cost))}\n")
+              f"Widen with --ext {','.join(sorted(cost))}\n"
+              "  A documents repo can otherwise lose most of its references.\n")
+
+    def rows(lst):
+        # Summary mode (#306): the count line still prints, so an empty section
+        # and a hidden one never look alike.
+        if verbose:
+            for s_, p_, v_ in lst:
+                print(f"  {s_:24s} {p_:44s} {v_}")
+        print(f"  total: {len(lst)}" + ("" if verbose or not lst else "  (rows listed with --verbose)"))
 
     confirmed_findings = [f for f in findings if f[2] != UNCONFIRMED]
     print("== FINDINGS (broken or ambiguous) ==")
@@ -1396,6 +1499,13 @@ def main():
     for s, p, v in weak:
         print(f"  {s:24s} {p:44s} {v}")
     print(f"  total: {len(weak)}")
+    # #332 — the legends below print only when their section has members, so a
+    # run pays for the explanation only when it has something to explain.
+    if weak or ignored_hits:
+        print("  Rung 1 = as written; doc-relative = rung 1b (beside the referencing document);\n"
+              "  fragment = rung 2 (a path suffix in the tree); runtime state = rung 3; sibling =\n"
+              "  rung 4 (a neighbouring repo the prose names). Not defects; read each for a wrong\n"
+              "  twin (the intended file gone, a namesake matched).")
 
     # #154 — listed, never ruled. See _in_ignored_dirs.
     if ignored_hits is None:
@@ -1403,7 +1513,8 @@ def main():
     elif ignored_hits:
         print("\n== RESOLVED INSIDE A GITIGNORED DIRECTORY (not findings — is any of these build output?) ==")
         for d in sorted(ignored_hits):
-            s_, f_, r_ = ignored_hits[d][0]
+            # Sorted: the hits come in hash order, so [0] varied between identical runs (#341).
+            s_, f_, r_ = min(ignored_hits[d], key=lambda h: tuple(map(str, h)))
             print(f"  {d:24s} {len(ignored_hits[d]):4d} reference(s), e.g. {s_} {f_} (rung {r_})")
         print(f"  total: {sum(len(v) for v in ignored_hits.values())}")
         print("  A build tree here resolves on this disk and not in CI; state kept out of git on\n"
@@ -1415,26 +1526,19 @@ def main():
     # wrong, only unexamined — which is the whole point of saying it out loud.
     if dropped_shapes:
         print("\n== PATH SHAPES NOT EXTRACTED (outside the population, not checked) ==")
-        for s_, frag, lbl in dropped_shapes:
-            print(f"  {s_:24s} {frag:44s} {lbl}")
-        print(f"  total: {len(dropped_shapes)}")
-        print("  Backticked, path-shaped, never extracted — each labelled with the shape\n"
-              "  that put it here. A CLEAN verdict above says nothing about them.")
+        rows(dropped_shapes)
+        print("  Backticked, path-shaped, never extracted (brace groups, bracket placeholders,\n"
+              "  root-absolute, Windows and UNC paths). Not findings: a CLEAN verdict says nothing\n"
+              "  about them.")
 
     print("\n== SKIPPED as declared-placeholder ==")
-    for s, p, v in placeheld:
-        print(f"  {s:24s} {p:44s} {v}")
-    print(f"  total: {len(placeheld)}")
+    rows(placeheld)
 
     print("\n== LINK URLs NOT CHECKED (every URL LINK_RE matched, plus a count of those it could not) ==")
-    for s, p, v in unchecked:
-        print(f"  {s:24s} {p:44s} {v}")
-    print(f"  total: {len(unchecked)}")
+    rows(unchecked)
 
     print("\n== SKIPPED as asserted-absent ==")
-    for s, p, v in skipped:
-        print(f"  {s:24s} {p:44s} {v}")
-    print(f"  total: {len(skipped)}")
+    rows(skipped)
 
     print("\n== UNCONFIRMED (this run could not decide these) ==")
     for s_, p_, v_ in ([f for f in findings if f[2] == UNCONFIRMED] + undecided_markers):
@@ -1446,6 +1550,7 @@ def main():
         for w in sorted(map(str, SKIPPED_WORKTREES)):
             print(f"  {w}")
         print(f"  total: {len(SKIPPED_WORKTREES)}")
+        print("  A reference that exists only on one of these branches comes back unresolved.")
 
     print(f"\n== EXTENSIONS IN TREE NOT EXTRACTED: {', '.join(unknown) if unknown else '(none)'} ==")
 
@@ -1485,7 +1590,21 @@ def main():
                           'is ruled on either way' % len(unconfirmed))
     else:
         rc, verdict = 0, 'CLEAN — no findings'
+    if st_caught and st_caught4:
+        print("\n== LIVENESS: a fabricated path this run seeded was reported%s ==" % (
+            '; rung 4 resolved and missed paths in a seeded neighbour' if st_sib
+            else '; rung 4 not seeded (%s)' % (st_sib_skip or 'no neighbour reachable')))
+    else:
+        # 70 is EX_SOFTWARE: the instrument failed, so no verdict above stands.
+        print("\n== LIVENESS FAILED: %s ==" % (
+            'the seed could not be written, so nothing was checked for liveness' if not st_src
+            else 'a path this run seeded was NOT ruled as expected'))
+        rc, verdict = 70, 'CHECKER NOT ALIVE — nothing above can be trusted, ' + verdict
     print(f"\n== VERDICT: {verdict} (exit {rc}) ==")
+    if rc == 2:
+        print("  Report this as its own outcome, never as clean (a real break can sit undecided)\n"
+              "  or as defects (a correct repo would fail on where it ran). Exit 2 stays non-zero;\n"
+              "  a gate accepts it only by opting in: `|| [ $? -eq 2 ]`.")
     return rc
 
 

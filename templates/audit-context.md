@@ -22,10 +22,10 @@ Structural audit of the agent-ready-projects layered memory system. Run monthly 
 
 Then check the project file and the memory index. For each:
 
-- **Measure characters, not lines** — `wc -c`, with `wc -l` beside it as a readability signal only. `wc -c` counts bytes, so multi-byte characters read slightly high; that error is on the safe side. **Name the unit with every number you report** (#179): `curate` counts characters (`wc -m`), so the same file can pass there and fail here.
-- Flag the **project file** over **35,000 characters** (soft) or **40,000** (hard) — the same numbers as `curate`'s budget; the hard one is where Claude Code itself warns
+- **Measure characters, not lines** — `wc -c`, with `wc -l` beside it as a readability signal only. `wc -c` counts bytes, so multi-byte characters read slightly high; that error is on the safe side. **Name the unit with every number you report** (#179): `curate` counts characters (`wc -m`).
+- **The project-file threshold is RETIRED (2026-11-28).** `curate` Step 0 item 6 flags the same numbers every session. In the framework's record (2026-11-28), this copy never caught what `curate` missed. Re-add it only with such a catch.
 - Flag the **memory index** over ~**60 lines** (an index is a list, so lines fit; `templates/memory-index.md` notes some tools truncate at ~200). Report its characters too and say which number you acted on; no character threshold is prescribed
-- If too long, identify sections that are reference material (looked up on demand, not needed every session) and propose moving them to topic files behind "Before You Start" pointers
+- If either is too long (for the project file, `curate`'s flag), identify sections that are reference material (looked up on demand, not needed every session) and propose moving them to topic files behind "Before You Start" pointers
 
 ## Step 2 — Cross-layer duplication
 
@@ -65,7 +65,6 @@ placeholder and deletion markers, cross-repo gating, and the three-outcome verdi
 
 ```bash
 CLONE=~/repos/agent-ready-projects   # this framework's clone
-# Repeat --sibling-root for every directory holding neighbouring repos.
 python3 "$CLONE/tests/fixtures/reference-integrity/refcheck.py" \
         --sibling-root ~/repos \
         . CLAUDE.md memory/MEMORY.md memory/gotcha-log.md
@@ -75,36 +74,17 @@ Pass a `--sibling-root` for every directory holding neighbouring repos: rung 4 r
 cross-repo references and, with no neighbour reachable, cannot rule. The rules are in
 `tests/fixtures/reference-integrity/SPEC.md`; **read it only if you are CHANGING the checker.**
 
-The report labels each resolution by the rung that made it, so you can read it without the
-spec: **1** the path as written · **1b** relative to the referencing document · **2** as a path
-suffix in the working tree · **3** runtime state the system writes · **4** inside a sibling repo
-the prose names in bare text. Anything below rung 1 is enumerated, not a defect.
+**Read the report as printed; its legends are part of this step.** The closing `VERDICT` line is
+Step 4's outcome, one of three: *defects*, *clean* or *coverage incomplete*. An undecided
+reference is neither a defect nor a pass, whatever the exit code. After exit **70** (`CHECKER NOT
+ALIVE`: its self-test failed or could not run) there is no verdict. Keep every printed section in
+your report, non-defects included, and carry `UNCONFIRMED` into Step 9's *Unconfirmed* bucket.
+**If you automate this step**, gate on the exit status: 0 clean, 1 defects, 2 coverage incomplete
+(non-zero; accept it only by opting in, `|| [ $? -eq 2 ]`), 70 never a verdict.
 
-**Prove the checker is alive before you trust a short findings list.** Append a fabricated
-path to a copy of one audited document, re-run, and confirm it is reported; a cross-repo
-fabrication too, if neighbours are reachable. **A run that finds nothing cannot distinguish a
-fixed check from a disabled one.** Delete the seeded copy afterwards.
+**Expect a residue; do not loosen the check to erase it.** Some references are *meant* not to resolve: instructional placeholders, files a runbook tells the reader to create, units owned and deployed by another repo. **Mark them** — `<!-- placeholder -->` **immediately after** the path, same line (`` `src/aggregators/<name>.py` <!-- placeholder --> ``). **Span-scoped**: it covers the nearest path *before* it, never the line or the rest of a row, so in a table it goes in that path's own cell; a marker at the row's end silently excuses the row's last path instead. Marked paths move to a counted section. **That form and no other**: a marker the checker never learned leaves the finding in the list. A short residue is a healthy result. **Zero is not the target**; a change that drives the count to zero has most likely disabled the check, not fixed it.
 
-**Carry that into the verdict — three outcomes, not two.** *Defects*: a rung that ran ruled a reference out or ambiguous, or a document could not be read. *Clean*: nothing found. **Coverage incomplete**: nothing ruled on, but something left undecided because **rung 4** had no neighbouring repo to run against. Name the outcome on a line of its own and enumerate the undecided in a counted section (Step 9's *Unconfirmed* bucket). Do not fold the third into *defects* — a correct repo would then fail on **where it ran** (CI, a fresh clone, a container) rather than on what it audited — nor into *clean*, where a genuine break can sit undecided. **If you automate this step**: exit 1 / exit 0 / **exit 2**, and 2 must stay non-zero, so a caller written as `check && …` behaves as before and only one that opts in (`|| [ $? -eq 2 ]`) accepts an undecided run. Run as prose, the verdict line is the output.
-
-**Do not suppress; re-label.** Split the output into sections instead of one list — these three, plus the table's other two whenever either has members:
-
-- **Findings** — unresolved references and collisions. These are the defects.
-- **Resolved below rung 1** — every rung-2, rung-3 and rung-4 resolution of an *unmarked* path, *enumerated with what it resolved to* (`config/settings.py → packages/worker/config/settings.py`); a marked path excused at rung 2 or 3 is counted in the skip section instead. Not defects, not "worth correcting", but visible, so a wrong-twin match can be spotted.
-- **Skipped as asserted-absent** — paths the document states are gone.
-
-**`LINKED WORKTREES NOT SEARCHED`, when present,** names a repo's own linked worktrees. A reference
-that exists only on one of those branches comes back unresolved.
-
-**A sixth section, `PATH SHAPES NOT EXTRACTED`,** lists backticked shapes the extractor never
-examines — brace groups, bracket placeholders, root-absolute, Windows and UNC paths. **Not
-findings**, only unchecked; a CLEAN verdict says nothing about them.
-
-**Report what the extractor dropped**: the file extensions in the working tree that the whitelist does not cover. The checker counts the cost as `REFERENCES NOT EXTRACTED`, printed before the findings; `--ext pdf,tex` widens the whitelist for the run — a documents repo can otherwise lose most of its references.
-
-**Expect a residue; do not loosen the check to erase it.** Some references are *meant* not to resolve: instructional placeholders, files a runbook tells the reader to create, units owned and deployed by another repo. **Mark them** — `<!-- placeholder -->` **immediately after** the path, same line (`` `src/aggregators/<name>.py` <!-- placeholder --> ``). **Span-scoped**: it covers the nearest path *before* it, never the line or the rest of a row, so in a table it goes in that path's own cell; a marker at the row's end silently excuses the row's last path instead. Marked paths move to a counted section. **That form and no other**: a marker the checker never learned leaves the finding in the list. A short residue is a healthy result. **Zero is not the target**; a change that drives the count to zero has almost certainly disabled the check rather than fixed it.
-
-If the same non-finding repeats on consecutive runs, fix the check — **but first distinguish wolf-crying from residue**: a repeated finding that is an acknowledged placeholder, a cross-repo unit, or a file the reader is told to create is residue; mark it rather than loosening the extractor. Seed a break first (above); if it is caught and the repeat remains, the repeat is residue and the check is fine. **Loosening any check is the most dangerous edit you can make**: a run that found nothing real measures specificity, not sensitivity, so seed the failures the change newly *permits*. (`SPEC.md` carries the checker-specific rules.)
+If the same non-finding repeats on consecutive runs, fix the check — **but first distinguish wolf-crying from residue**: a repeated finding that is an acknowledged placeholder, a cross-repo unit, or a file the reader is told to create is residue; mark it rather than loosening the extractor. If `LIVENESS` printed and the repeat remains, the repeat is residue and the check is fine. **Loosening any check is the most dangerous edit there is**: a run that found nothing real measures specificity, not sensitivity, so seed the failures the change newly *permits*. (`SPEC.md` carries the checker-specific rules.)
 
 For every "Before You Start" pointer:
 - Verify the target file exists
@@ -118,7 +98,7 @@ For every "Before You Start" pointer:
 - **Layer 3 present**: check that every topic file has a task-triggered pointer in the "Before You Start" table. Flag orphaned topic files — they exist but no pointer leads to them, so an agent will never know to load them.
 - **No Layer 3 anywhere** — the case for every tool without auto-memory, where `docs/GUIDE.md` says plainly that everything goes into the project file: report the *topic-file* half as **not applicable, and say why**. A skipped check and a passing check are indistinguishable in a report that says neither.
 
-**The work-item half runs either way — only the artifact changes.** Check that every file in `docs/work-items/` (other than `README.md`) has a pointer and that no pointer names a missing file. Pointers live in the memory index's Current State section where Layer 3 exists, otherwise in the project file's **Active work** section. **Report which one you read — and if *both* exist, that is the finding**: name the memory index as canonical and propose removing the other. Flag pointers to finished work: only in-progress items belong in either list, and in the project file that list counts against Step 1's size budget.
+**The work-item half runs either way — only the artifact changes.** Check that every file in `docs/work-items/` (except `README.md`) has a pointer and that no pointer names a missing file. Pointers live in the memory index's Current State section where Layer 3 exists, otherwise in the project file's **Active work** section. **Report which one you read — and if *both* exist, that is the finding**: name the memory index as canonical and propose removing the other. Flag pointers to finished work: only in-progress items belong in either list, and in the project file that list counts against `curate`'s size budget.
 
 **Do not substitute `docs/*.md` for the topic files** — it holds essays and reference material, and every one would report as an orphan — **and do not invent another home for the work-item pointers.**
 
@@ -134,17 +114,9 @@ That is a **situation the agent recognises**. Describing it by *when it fires* �
 
 **For a row whose function is to fire on a situation, presence is not adoption — the wording is the artifact.** Report the row's actual text, so a reader can judge it rather than trust a tick.
 
-## Step 6 — Framework version drift
+## Step 6 — Framework version drift: RETIRED (2026-11-28)
 
-Find this project's adopted framework version and compare it against the latest in `agent-ready-projects/CHANGELOG.md`.
-
-Search case-insensitively for `agent-ready-projects` followed by a version-shaped token anywhere in the project file, and read the surrounding line. **Do not assume a single stamp format** — adopters write at least four: `agent-ready-projects: v1.14.0`, `framework: agent-ready-projects v1.14.0` in YAML frontmatter, `- **agent-ready-projects**: v1.12.0` as a bullet, and prose inside a status paragraph.
-
-- **No stamp found**: flag it. Without one there is nothing to compare, and drift accumulates unnoticed. Propose adding one.
-- **Behind the latest**: list the intervening versions and, for each, whether it applies here. Do not auto-update — adopting is the engineer's call.
-- **Behind, but with a recorded reason**: a stamp that says a version was *reviewed and declined* is current, not stale. Report it as reconciled and move on.
-
-When proposing a stamp, prefer a short reconciliation record to a bare number: what was adopted, what was declined, and why.
+`update-drift` does this at session start; without skills, use `adopt.md` §3. In the framework's record (2026-11-28), this copy never caught anything. Re-add it only with a catch `update-drift` missed.
 
 ## Step 7 — Gitignore correctness
 
@@ -168,7 +140,7 @@ Check what's tracked vs untracked:
 
 ## Step 9 — Report
 
-Open with the **verdict** — *defects*, *clean*, or *coverage incomplete*, Step 4's three outcomes — on a line of its own, above everything else, so a reader of only the first line cannot mistake an undecided run for a clean one.
+Open with the **verdict** — *defects*, *clean*, or *coverage incomplete*, Step 4's three outcomes, or *checker broken, no verdict* after an exit 70 — on its own first line, so a reader of only that line cannot mistake an undecided run for a clean one.
 
 Then summarize findings by severity:
 
@@ -176,8 +148,8 @@ Then summarize findings by severity:
 - **Fix soon**: duplication, bloated auto-loaded files, passive pointer language
 - **Consider**: minor size optimizations, optional restructuring
 
-Plus one bucket that is not a severity, because it is not a defect: **Unconfirmed** — Step 4's undecided references, naming the rung that could not run and why. Populate it whenever there are any, not only on a *coverage incomplete* run, and never under *fix now*. State an empty bucket too — it separates "everything was checked" from "everything checkable was checked".
+Plus one bucket that is not a severity, as it is not a defect: **Unconfirmed** — Step 4's undecided references, naming the rung that could not run and why. Populate it whenever any exist, not only on a *coverage incomplete* run, and never under *fix now*. State an empty bucket too: it tells "all was checked" from "all checkable was checked".
 
-For each finding, state what's wrong, where, and propose a specific fix. Don't make changes without showing the plan first.
+For each finding, state what's wrong, where, and propose a specific fix. Don't change anything before showing the plan.
 
-**Whatever the verdict, set `Last audit: YYYY-MM-DD (<verdict>)` after the memory index's first heading**, replacing any old one (no plan needed).
+**Whatever the verdict, set `Last audit: YYYY-MM-DD (<verdict>)` after the memory index's first heading**, replacing any old one (no plan needed). Take it from the system clock, not your sense of the date.

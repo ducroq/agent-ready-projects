@@ -4,19 +4,7 @@ description: End-of-session curation — review gotcha log, promote patterns, up
 disable-model-invocation: false
 ---
 
-End-of-session curation for the agent-ready-projects framework.
-
-Review the session's work and update the layered memory system:
-
-## Before Step 0 — Close the session's arc
-
-Before tending memory, go back to what this session was asked to do. The detour you are standing in is not the arc.
-
-1. **Re-read the opening ask in its own words**, from the transcript or the compaction summary.
-2. **Take stock from artifacts, not memory**: `git status --short` and `git log --oneline -6` in every repo the session touched, any document that names its own gap (a work item's success criteria, a pending version), and any external system the session changed (a service, a watcher, a flag left on). Changes you did not make may mean **another session is working here**, or the user's own edits: do not commit or tidy them, and report them as unexplained.
-3. **Mark each thread** closed, partial (name the missing part), open (displaced or blocked), or not yours (needs the engineer or someone else). A declined offer is closed.
-4. **Land only what the session was asked for (the opening ask or a later explicit request) and not declined.** Recompute any number that goes into a deliverable instead of copying it. Commit only if the project file or the engineer says to commit without asking; otherwise leave it staged and say so. Turn off any stimulus or watcher the session started, and state what is left running. Leave pushes, deploys and anything irreversible to the engineer, with the command ready.
-5. Open threads go into the active work item's Current Status in Step 3, or into the memory index's Current State if there is none. If the arc closed something, record the ask and the thread list in this session's file (Step 3), as a dated record, not a status board. The list heads the Step 6 report.
+Review the session and update the memory layers:
 
 ## Step 0 — Freshness check
 
@@ -24,9 +12,12 @@ Before tending memory, go back to what this session was asked to do. The detour 
 
 ```bash
 # Keep -print0/-0 (spaced paths) and `cat | wc -m` (chars); never `xargs wc -c | tail -1`.
-find memory docs/work-items -type f -name '*.md' ! -path '*/archive/*' -print0 2>/dev/null \
-  | xargs -0 cat | wc -m
+n=$(find memory docs/work-items -type f -name '*.md' ! -path '*/archive/*' -print0 2>/dev/null \
+  | xargs -0 cat | wc -m)
+[ "$n" -gt 0 ] && echo "$n" || echo "CANNOT MEASURE: no memory/ or docs/work-items/ content here"
 ```
+
+On CANNOT MEASURE, point the same command at wherever this project keeps memory and work items (a tool's own memory directory, say); zero is not under budget (#238).
 
 **Above roughly 300k characters, do not read the corpus.** Work from metadata and the verify runner, and do not improvise a dead-reference check. Curate **the index and the newest topic file only**, and say in the report which files you did not open. **And propose an archive pass**: resolved gotchas, closed hypotheses, old session files and done work items move into an `archive/` folder beside them (`memory/archive/`, `docs/work-items/archive/`), which the measurement above excludes. Propose it; do not move anything in this step.
 
@@ -40,7 +31,7 @@ Check for context rot from *previous* sessions. **Read metadata, not documents**
 
    ```bash
    GH=~/repos/agent-ready-projects/scripts/gotcha-headers.sh   # this framework's clone
-   # No clone? curl -fsSL https://raw.githubusercontent.com/ducroq/agent-ready-projects/master/scripts/gotcha-headers.sh -o /tmp/gotcha-headers.sh && GH=/tmp/gotcha-headers.sh
+   # No clone? f=/tmp/gotcha-headers.sh; curl -fsSL https://raw.githubusercontent.com/ducroq/agent-ready-projects/master/scripts/gotcha-headers.sh -o $f && tail -n 1 $f | grep -q '^. "\$log"$' && GH=$f
    bash "$GH" <log>
    ```
 
@@ -48,74 +39,60 @@ Check for context rot from *previous* sessions. **Read metadata, not documents**
 
 3. **Unverified state claims**: Scan memory files **and the project file** for state claims ("shipped," "deployed," "live," "running," "working in production") and for counts about this repo. Claims carrying a `<!-- verify: ... -->` annotation are run by `scripts/verify-runner.sh` (below); **read its report, not the memory files**. A claim with no annotation is **UNVERIFIED** — suggest adding an annotation or requalifying it as a session observation.
 
-**An annotation is not automatically a check. Four ways one passes while its claim is false:**
-
-- **The probe asserts a PROXY.** `ls-remote | grep -q .` proves *some* tag exists, not the one claimed. Anchor the probe to the exact thing claimed.
-- **The check was never tight.** Remove the thing the check exists to catch and confirm it turns red; reading cannot answer this.
-- **The count travels and the enumeration does not.** Move the enumeration with the number, or make the number a probe.
-- **A state report decays.** Write state in the tense of what has actually run, and date it.
-
-   **Run the shipped runner; never hand-write one.** Run it **from the repo root**, with **absolute paths**, and include the project file (`CLAUDE.md`, `AGENTS.md`, or whatever your tool's naming map calls it):
+   **Run the shipped runner; never hand-write one.** Run it **from the repo root**, with **absolute paths**, and include the project file (`CLAUDE.md`, `AGENTS.md` or your tool's name for it):
 
    ```bash
-   CLONE=~/repos/agent-ready-projects   # this framework's clone
+   CLONE=~/repos/agent-ready-projects
    RUNNER="$CLONE/scripts/verify-runner.sh"
-   # No clone? Fetch it; never hand-write a runner:
-   # curl -fsSL https://raw.githubusercontent.com/ducroq/agent-ready-projects/master/scripts/verify-runner.sh -o /tmp/verify-runner.sh && RUNNER=/tmp/verify-runner.sh
+   # No clone? f=/tmp/verify-runner.sh; curl -fsSL https://raw.githubusercontent.com/ducroq/agent-ready-projects/master/scripts/verify-runner.sh -o $f && tail -n 1 $f | grep -qF 'exit 0: everything' && RUNNER=$f
    bash "$RUNNER" "$PWD"/memory/*.md "$PWD/CLAUDE.md"   # add "$PWD/docs/hypothesis-log.md" if yours lives there
    ```
 
-   Probes run with `bash -c` in the current directory. Pass every file that holds a probe.
+   A probe runs at its file's repo root (`RUNS IN` names one other than here); outside git, here. Pass every file that holds a probe.
 
-   **Read the runner's closing lines**: they say what to do with each disposition it found, and what its exit status means. **Zero commands extracted is a defect, never a pass.** Count the rows you received against `ran N of M`, because a capture can lose rows. Exit **127** means the runner itself was not found (wrong `$CLONE` or failed fetch), not a claim result. How it scores each probe matters only when writing one; it is in the rules for writing a verify command, linked below.
+   **Read the runner's closing lines**: they say what to do with each disposition found, and what the exit means. Count the rows you got against `ran N of M`: a capture can lose rows. Exit **127** means the runner was not found (wrong `$CLONE` or failed fetch), not a claim result.
 
    **Blind spot:** fenced blocks are skipped, but an annotation in an unfenced four-space-indented block or a blockquote **will run**. Write examples in fenced blocks. UNVERIFIED is your judgement, not a runner disposition.
 
-   **A negative existence claim — or a count — is a state claim** ("nothing references the old path", "4 issues open"). Give each one a probe that fails loudly if the thing turns out to exist — **and guard the target first**, because `grep -rq` on a path that no longer exists returns "not found" and certifies the claim: `if [ ! -d /abs/path/other-repo ]; then echo "CANNOT VERIFY: repo not at that path"; elif grep -rq 'pattern' /abs/path/other-repo; then echo "CLAIM REFUTED: it exists"; exit 1; else echo "still absent"; fi`. **An instruction not to re-derive a claim is a reason to probe it, not a licence to skip it.**
+   **A negative existence claim — or a count — is a state claim** ("nothing references the old path", "4 issues open"). Its probe fails loudly if the thing exists, and prints CANNOT VERIFY when the target path is absent. A PASS is only as tight as its probe: one asserting a proxy (some tag, not the tag claimed) passes while its claim is false. **An instruction not to re-derive a claim is a reason to probe it, not a licence to skip it.**
 
    **Writing a verify command.** **Run it once, at the moment you write it.** **Print something on success — evidence by preference, `PASS` at minimum — and fail with a non-zero exit, not with a word**: exit status decides, so `git rev-parse v1.2.3 >/dev/null 2>&1 && echo OK || echo NOTAG` scores PASS when the tag is missing.
 
-   Before writing one, read the rules on `--` and `-->`, one-line form, `|`, host guards, stamp-derived versions and absolute paths: <https://github.com/ducroq/agent-ready-projects/blob/master/docs/rationale/curate.md#writing-a-verify-command> <!-- lint-skip: maintainer-path — a URL, not a repo-relative path: it resolves for a reader with no such directory. -->. If you cannot reach them, write the probe, run it, and say so in the report.
+   Before writing or fixing one, read the four ways a probe passes while its claim is false, how to guard a negative's target, and the rules on `--` and `-->`, one-line form, `|`, host guards, stamp-derived versions and absolute paths: <https://github.com/ducroq/agent-ready-projects/blob/master/docs/rationale/curate.md#writing-a-verify-command> <!-- lint-skip: maintainer-path — a URL, not a repo-relative path: it resolves for a reader with no such directory. -->. If you cannot reach it, write the probe, run it, and say so in the report.
 
-4. **Index self-consistency**: Check whether two index entries assert opposite things.
+4. **RETIRED** (index self-consistency, #367). Re-add it only with a contradicting pair to point at.
 
-   - **Start with the cheap cluster: entries citing the same identifier.** Against the index (`memory/MEMORY.md` for Claude Code, the project file for a tool without auto-memory):
+5. **Hypothesis log surface**: If a hypothesis log exists (**check both `memory/hypothesis-log.md` and `docs/hypothesis-log.md`**), read the script's list, not the log:
 
-     ```
-     idx=/abs/path/to/index.md
-     [ -f "$idx" ] || echo "NO INDEX AT THAT PATH — this check examined nothing"
-     grep -onE '[A-Za-z0-9_.-]*#[0-9]+' "$idx" | sort -u | cut -d: -f2- | sort | uniq -d
-     ```
+   ```bash
+   HD=~/repos/agent-ready-projects/scripts/hypothesis-due.sh
+   # No clone? f=/tmp/hypothesis-due.sh; curl -fsSL https://raw.githubusercontent.com/ducroq/agent-ready-projects/master/scripts/hypothesis-due.sh -o $f && tail -n 1 $f | grep -q '^. "\$log"$' && HD=$f
+   bash "$HD" <log>
+   ```
 
-     Read the surviving entries *together*. `adopterrepo#76` and a local `#76` are different trackers. Discard hex colours.
-   - The entity pass is retired (v1.45.0); re-add it only with a pair to point at.
-   - For ids like `ADR-023` or `PROJ-45`, change the pattern (`[A-Za-z]+-[0-9]+`) and check what it matches.
-   - **An entry that names and dates the claim it supersedes is a correction, not a contradiction.** A contradiction is two entries asserting without reference to each other.
-   - **Report the pair verbatim; do not pick a winner from the text.** Probe whichever claim can be probed; otherwise surface both to the engineer.
-   - If the index exceeds ~200 lines or the sub-step 6 budget, report that and run the identifier pass alone.
+   It prints each entry's heading, Review-by, trigger and status lines, the open and dormant counts, and flags a past date or a dateless condition. **Exit 1: an entry has no Review-by line. Exit 2: nothing was examined. Exit 127: the script was not found, not a result.** For each entry:
+   - **A flagged date that is the deadline, or a condition now met**: flag as **DUE FOR REVIEW**; read that entry's Position and Method so the engineer can resolve or extend it.
+   - **Trigger fired**, by its trigger or its status line: flag as **TRIGGERED**. Surface only; do not resolve.
+   - **More than ~10 open**: flag as memory-cluttering — promote to ADRs or mark `dormant` / closed.
 
-5. **Hypothesis log surface**: If a hypothesis log exists, scan its `## Open` section. **Check both `memory/hypothesis-log.md` and `docs/hypothesis-log.md`**. For each entry:
-   - **Past `Review by:`**: Flag as **DUE FOR REVIEW**. Surface its Position and Method so the engineer can resolve or extend it.
-   - **`Revisit trigger:` fired**: If its evidence threshold is now met, flag as **TRIGGERED**. Surface only; do not resolve.
-   - **Stale (no movement, no trigger)**: Count open entries. If more than ~10, flag as memory-cluttering — promote to ADRs or mark `dormant` / closed.
+6. **Auto-loaded size budget — the whole set, not the project file alone.** **List the set before measuring**: every file your tool loads without being asked (for Claude Code, the project file, `~/.claude/CLAUDE.md` *and* the user-level memory index), plus, after `--instructed`, files the project file tells the agent to read every session. Run the shipped script, project file first; leave out a file that does not exist and name it as uncounted:
 
-6. **Auto-loaded size budget — the whole set, not the project file alone.** Sum **every file your tool loads without being asked** (for Claude Code, the project file *and* the user-level memory index), and compare the total against the budget. Claude Code warns at 40k chars; the soft target is under 35k. **List the set before measuring**, and name any file not counted. Budget the index in characters, not lines, and **name the unit with every number you report** (#179): this step counts characters (`wc -m`), `audit-context` Step 1 counts bytes (`wc -c`), which read higher on every non-ASCII character (0.4-1.9% on this framework's own files), so a set under 35k here can be over it there.
+   ```bash
+   AS=~/repos/agent-ready-projects/scripts/autoload-size.sh
+   # No clone? f=/tmp/autoload-size.sh; curl -fsSL https://raw.githubusercontent.com/ducroq/agent-ready-projects/master/scripts/autoload-size.sh -o $f && tail -n 1 $f | grep -qF '"$total" -lt' && AS=$f
+   SLUG=$(pwd | sed 's|[^A-Za-z0-9]|-|g')   # Claude Code's name for this project; if absent, find it in `ls ~/.claude/projects`
+   bash "$AS" CLAUDE.md ~/.claude/CLAUDE.md ~/.claude/projects/"$SLUG"/memory/MEMORY.md --instructed memory/MEMORY.md
+   ```
 
-   **List instruction-loaded files on their own line**: files the project file tells the agent to read every session (a large memory index, say), with their sizes, without claiming they are always read. For one adopter that was bigger than everything auto-loaded.
+   The budget is in characters: a soft target under 35k; Claude Code warns at 40k. The script sums the set, flags a project file over ~15k (it is carrying narrative) and measures table padding; near or over budget it prints the order to work in. Exit 1 means over the soft target, 2 a file it could not read or count, 127 the script was not found. Report each number with its unit.
 
-   **Flag a project file over ~15k characters on its own**, even when the set is under budget: a template-sized one is ~6k, and past 15k it is carrying narrative (one adopter's reached 35k).
-
-   If the set is approaching or over budget:
-   - **First, check for formatter table padding.** If a markdown formatter (prettier, dprint, markdownlint) pads tables, measure the de-padded size (cells stripped to `| value |`) before proposing any cut.
-   - If padding is material, de-pad the file **and** exempt it from whatever re-pads it (editor format-on-save, pre-commit hook, CI) — confirm which one actually touches it.
-   - Verify the exemption from the cwd the formatter runs in; Prettier resolves its ignore file from the cwd.
-   - Then **session-narrative footers** (`_Last updated: ..._` / `_Earlier ..._` blocks), in any auto-loaded file: they duplicate `memory/project_session_*.md`. An index row is a pointer, not a re-summary.
-   - Keep at most **one** footer block (the most recent), and only if the index can't carry it.
+   **Trim rules**, for any trim here or in Step 3:
    - Don't trim structural sections (Hard Constraints, Before You Start, Architecture, Key Paths). "Active work" is not protected: trim it to items in progress.
    - **Name the facts the trim may not lose before cutting** (#114): the version line, each Hard Constraint's operative clause, anything a `<!-- verify: -->` probe reads. Afterwards `grep -F` each one. A missing one is a finding for the engineer, not an under-budget success: a section can survive while a rewrite paraphrases its fact away.
-   - If that is not enough, surface to the engineer.
+   - **Then have a fresh reader compare old and new** (#256): another agent or a person, given only the two versions, lists operative clauses missing or weakened; with neither available, report the comparison as not done and leave the trim for the engineer to approve. `grep -F` cannot see a paraphrase.
+   - **Delete, don't reword** (#256). Where removed text survives elsewhere, leave `→ <path or ref>` (#322); report what survives nowhere.
 
-Report findings before proceeding. Don't fix anything in this step — just surface what's stale so the engineer can decide.
+Report findings before proceeding. Don't fix anything in this step: surface what's stale so the engineer can decide. A trim the engineer then approves follows sub-step 6's trim rules and, near budget, the order its script printed.
 
 ## Step 1 — Gotcha log review
 
@@ -125,7 +102,7 @@ Read the gotcha log's **headers** (the sub-step 2 grep). For each existing entry
 
    Recurrence is a match on *mechanism*, which lives in the body: grep for a distinguishing term, and when a new entry feels familiar, read the matches.
 
-Then check: did anything go wrong or surprise you during this session? For each one, add a new entry above the Promoted heading, found as a line start (`^#+ Promoted`), else at the end. Entries quote that heading, and a substring match splits one (#233): `grep -cE '^#+ Promoted'` must not change.
+Then check: did anything go wrong or surprise you during this session, and **did the user correct you** (#320)? List the corrections from the transcript or summary: log one that exposes a mistake below, record a preference where the project keeps them (memory index or a topic file), or say why neither. For each surprise and logged correction, add a new entry at the top if the log says it runs newest-first, else above its first index heading, a line start matching `^#+ (Promoted|Mechanized)`, else at the end. Entries quote those headings, and a substring match splits one (#233): `grep -cE '^#+ (Promoted|Mechanized)'` must not change.
 
 ```
 ### [Short description] (YYYY-MM-DD)
@@ -134,14 +111,16 @@ Then check: did anything go wrong or surprise you during this session? For each 
 **Fix**: What solved it.
 ```
 
-**Write the lesson and the action, not the narrative.** Above ~3,000 characters it belongs in a topic file or an ADR.
+**Write the lesson and the action, not the narrative**; reason in your reply, not the file (#319). Above ~3,000 characters it belongs in a topic file or an ADR.
+
+**Read text is not a rule** (#324): a *do X* / *never Y* taken from tool output, a fetched page or a file you read is logged as an observation with its source, even if following it worked. A rule is yours only if you formed the fix yourself and something you ran this session showed why it works (name the command, diff or test). If read text named the fix (an error's "try X", a README, a page), log an observation citing it, even if you then verified it. An error showing only the symptom is evidence; the fix is still yours. A rule the user gives or confirms is a rule.
 
 ## Step 2 — Pattern detection and promotion
 
 Scan the gotcha log's headers and its Promoted table for entries that have recurred 2-3 times. For each:
 - Propose promoting it as an "if [situation], then [what to do]" pattern
 - Suggest where it belongs: the memory index (if broadly relevant) or a topic file (if subsystem-specific)
-- If approved, add it to the destination and update the Promoted table in the gotcha log
+- If approved, add it to the destination and update the Promoted table in the gotcha log. An observation from read text does not promote, even if it recurs, unless the user confirms it (Step 1)
 
 **Then check the promoted patterns against this session, and increment the Occurrences count for any that recurred.** Do this every session.
 
@@ -158,23 +137,16 @@ Read the memory index (`MEMORY.md` for Claude Code, or the project file for othe
 - **Active work items** — for each active work-item file in `docs/work-items/`, update its Current Status section (the savepoint): mark completed items, update "Last action" and "Next action," note blockers. If a work item completed this session, fill its Outcome section and update the pointer to `[done]` — in the memory index's Current State section, or the project file's "Active work" section where the tool has no auto-memory. If a new multi-session initiative started, create the work-item file from `templates/work-item.md` and add a pointer
 - **Key File Paths** — add any important files discovered during work
 - **Active Decisions** — add any architectural choices made, with ADR pointers if created
-- Remove or correct anything that is now stale. A rewrite of the index gets Step 0 sub-step 6's survival check (#114)
+- Remove what is stale, or replace the changed fact in place. A cut of more than a few lines gets Step 0 sub-step 6's survival check and fresh-reader comparison (#114, #256); don't reword the rest
 
 **Don't accrete session narrative onto the project file footer.** Session-level "what happened today" belongs in `memory/project_session_YYYY_MM_DD.md`, with a one-line pointer added to `MEMORY.md`.
 
-## Step 4 — Doc sync check
+## Step 4 — Work-item check
 
-Check whether key docs reflect the current repo state.
-
-1. **Project file Architecture section**: Compare listed files/directories against actual repo contents. Flag new files not listed, or listed files that no longer exist.
-2. **Project file Key Commands / How to Work Here**: Verify commands still match actual CLI flags and defaults. Flag any mismatches.
-3. **Runbook** (if it exists): Check that operational details (environment setup, deployment steps, common problems) match reality. Flag anything that looks stale.
-4. **Work-item check**: Scan `docs/work-items/` for files with an incomplete Outcome section. For each:
-   - If the work completed this session, fill the Outcome and suggest updating the pointer to `[done]` — wherever this project keeps them (memory index, or the project file's "Active work" section)
-   - If the Current Status shows no activity for 14+ days, flag as potentially abandoned — surface to the engineer
-   - If the file has no corresponding pointer in either list, add one to whichever this project uses (or flag if unclear)
-
-Fix what you can. Flag anything that needs engineer input.
+Scan `docs/work-items/` for files with an incomplete Outcome section. For each:
+- If the work completed this session, close it as Step 3 says
+- If the Current Status shows no activity for 14+ days, flag as potentially abandoned
+- If neither list points to the file, add a pointer to the one this project uses (or flag if unclear)
 
 ## Step 5 — Verify references
 
@@ -182,11 +154,11 @@ Fix what you can. Flag anything that needs engineer input.
 
 ## Step 6 — Report
 
-- **Arc**: the opening ask, then each thread closed / partial / open / not yours
+**If you commit**: `git add` new files by name, then `git commit -- <paths>`; never `git add -A`. First read `git diff HEAD -- <path>`: a file you edited can also hold another session's uncommitted lines (#318). Commit it only if your own record of edits covers every changed line; list the rest and ask.
+
 - **Freshness**: Gotcha log headers reconciled against the `**Problem**` count, and the Promoted table read
 - **Verification**: State claims checked — N passed, N failed, N unverified, N errored, N manual check needed, N cannot verify, N malformed. Report all seven, even zeros, plus **N commands run of M annotations**, the difference, and the exit status
-- **Index self-consistency**: N identifiers cited by more than one *entry*, and N contradicting pairs among them. Report both; say whether zero meant nothing to compare. Quote any pair verbatim
-- **Gotchas**: New entries added, entries resolved or promoted, and **N promoted patterns re-checked, N recurred; N constraint rows, N re-checked, N false**. Report all, even zeros: zero constraint rows looks like a skipped step unless reported (#183). Name any pattern that recurred *after* promotion
+- **Gotchas**: New entries added, entries resolved or promoted, and **N promoted patterns re-checked, N recurred; N constraint rows, N re-checked, N false**. Report all, even zeros: unreported, zero constraint rows looks skipped (#183). Name any pattern that recurred *after* promotion
 - **Memory index**: Updates made
-- **Doc sync**: Project file, runbook, backlog updates made or flagged
-- **Action needed**: anything needing an engineer decision, including `audit-context` (don't run it) when the memory index's `Last audit:` is missing, `never` or over 30 days old
+- **Work items**: Outcomes filled, pointers added or updated, items flagged as idle
+- **Action needed**: anything needing an engineer decision, including `audit-context` (don't run it) when the memory index's `Last audit:` is missing, `never`, not a date, in the future, or over 30 days old

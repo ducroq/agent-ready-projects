@@ -22,6 +22,252 @@ All notable changes to the agent-ready-projects framework. Adopters can check th
      Tags let adopters `git checkout vX.Y.Z` to inspect a pinned version and
      `git diff vX.Y.Z..vX.Y+1.0 -- templates/` to preview an upgrade. -->
 
+## v1.57.0 (2026-12-06)
+
+**MINOR.** `review-changes` Step 3.1 now writes a deterministic check in the change under review, instead of filling a triage table (#397). No consumer has to act, so rule 1 of `templates/release.md` Step 2 does not fire. Writing the check is a new behaviour, so rule 2 makes it MINOR, on the v1.56.0 precedent.
+
+Adopter-facing size: −275 bytes (`templates/`, measured against v1.56.1).
+
+### `review-changes`: Step 3.1 writes the check, without the triage table
+
+Step 3.1 asked, for each finding, whether a deterministic check could have found it, and filled a "Mechanizable" report table. In the maintainer's five most recent logged rounds, that triage added no `live` row to the Mechanized table, and in one round it was skipped under time pressure. In those rounds, the findings that became checks were written in the same PR. So the step now says: write the check, or a fixture row for one that exists, in this change. A check too big for the change still goes to the gotcha log's Mechanized table as `proposed`, with the same placeholder marker; so does one in a repo with no lint or fixture harness. The report's "Mechanizable" section is gone; its summary line becomes "Mechanized" and counts checks written and rows proposed, or says "none". The Mechanized table's `rejected` status becomes optional, since no step writes it.
+
+**Consumer notes.** No action required. The Mechanized table, `curate`'s read of it and Step 1's use of it are unchanged. An adapted copy can keep the old triage.
+
+### Internal (not shipped)
+
+- Lint rule 25 (`tests/lint/rests-on.sh`, #398): a `memory/` line that names the files it rests on is flagged when one of them changes after the line's date.
+- Lint rule 8 (`tests/lint/size-ratchet.sh`, #400): while an undated candidate block is open, an unlocked shrink is a note; the lock is taken at release.
+
+## v1.56.1 (2026-12-05)
+
+**PATCH.** Four skills get shorter: reasoning moves from `curate`, `review-changes` and `update-drift` into their rationale files, and three steps that never caught anything are retired. All of it sits inside existing files. No consumer has to act and nothing new is added, so rule 2 of `templates/release.md` Step 2 fires, on the v1.54.1 precedent.
+
+Adopter-facing size: −3224 bytes (`templates/`, measured against v1.56.0).
+
+### `update-drift`: three passages leave the skill
+
+Step 3's collapsed fallback for a transforming installer becomes one sentence and a link to `docs/rationale/update-drift.md` § Step 3, which already held the method; its worked example moves there too. The "Do not" list keeps only its install rule; the other four bullets restated Steps 0, 4 and 6 and the opening line. Step 0 drops an anecdote that no step reads. The skill shrinks by 865 bytes (`wc -c`).
+
+**Consumer notes.** No action required. An adapted copy can keep the old text; no rule changed.
+
+### `review-changes`: the round cap's reasoning leaves the skill
+
+Step 5's round cap keeps its rule and drops the paragraph on why. That reasoning, and when to re-open the cap, was already in `docs/rationale/review-changes.md` § Step 5, which the template's header comment links.
+
+**Consumer notes.** No action required. An adapted copy can keep the old text; no rule changed.
+
+### `curate`: probe-writing guidance moves to the rationale
+
+Step 0 sub-step 3 carried two blocks needed only when writing a probe: the four ways an annotation passes while its claim is false, and the guarded example for a negative claim. They moved to `docs/rationale/curate.md` § Writing a verify command, which the step already links. The step keeps "run it once", the exit-status rule, and that a negative or a count is a state claim. It keeps one line for the target guard and the proxy warning, which a run needs without the link. The skill body is 672 characters shorter (`wc -m`).
+
+**Consumer notes.** No action required. An adapted copy can keep the old blocks; no rule changed.
+
+### `review-changes`: the adversarial lens drops its design notes
+
+Two paragraphs in the adversarial lens prompt explained to the author why the rule exists. They were judged unnecessary for the reviewer, so they moved verbatim to `docs/rationale/review-changes.md`. The lens keeps the rule: report a claim that cannot be measured yet, do not register it, and the author logs it. The skill is 593 bytes smaller.
+
+**Consumer notes.** No action required. An adapted copy can keep the old paragraphs; the rule is unchanged.
+
+### Three steps retired: they never caught anything
+
+A retirement pass (`audit-context` Step 8) searched the record for what each step of `curate`, `review-changes` and `audit-context` had caught. Three had caught nothing, and each class stays covered elsewhere:
+
+- **`audit-context` Step 6, framework version drift.** `update-drift` does the same check at every session start.
+- **`audit-context` Step 1's project-file threshold.** `curate` Step 0 item 6 checks the same numbers every session.
+- **`review-changes` Budget.** Stating a ceiling and recording the cost never caught anything, and most runs skipped it. Its two lens-choice rules move to Step 2 unchanged.
+
+Each retired step leaves a tombstone: re-add it only with a catch to point at. Step numbers are unchanged.
+
+**Consumer notes.** No action required. A project that relies on `audit-context` for version drift should run `update-drift`.
+
+## v1.56.0 (2026-11-26)
+
+**MINOR.** `review-changes` Step 1 runs a new script, `scripts/review-baseline.sh` (#333), and `curate` treats a future `Last audit:` date as stale (#309). Also: the verify runner runs each probe in its file's repo (#305), `curate`'s fallback checks work under ugrep (#378), and lint rule 12 scans commit messages (#247). No consumer has to act: without a clone, the skill fetches the script. So rule 1 of `templates/release.md` Step 2 does not fire. A new script adopters run and a new behaviour make this MINOR, on the v1.55.0 precedent.
+
+Adopter-facing size: −1881 bytes (`templates/`, measured against v1.55.0).
+
+### `verify-runner.sh`: a probe runs in its file's repo (#305)
+
+The runner ran every `<!-- verify: -->` probe in the directory it was started in. Run from the main checkout on a worktree's `CLAUDE.md`, a stamp probe read the main checkout's stamp and passed; from a sibling repo, every `git rev-parse` probe checked the wrong repo. Each probe now runs at the root of the repo that holds its file, and a `RUNS IN` row names any root other than the current directory. A linked worktree or submodule is its own root. A nested git runs at the outer root only when an outer ignore rule names its directory, as `/memory/` does for a `memory/` with its own history. A wildcard rule, such as a dotfiles `~` repo ignoring `*`, does not climb, so a clone under it stays its own root. Inherited `GIT_DIR` and `GIT_WORK_TREE` no longer decide where a probe runs. A file outside git runs in the current directory, as before.
+
+**Consumer notes.** Run from the repo root, as `curate` Step 0 says, nothing changes. A probe that relied on running somewhere other than its file's repo now runs there instead; rewrite it with an absolute path. A script that parses the runner's output sees a new `RUNS IN` row. With a clone, `git pull` it; without one, `curate` fetches the new runner.
+
+**Internal.** `tests/fixtures/verify-runner/` seeds a worktree, a nested ignored git and a file outside git, plus a clone under a repo that ignores `*`. A mutant for the change of directory, one for the climb and one for climbing on a wildcard each go red.
+
+### `curate` and `audit-context`: a future `Last audit:` date (#309)
+
+One adopter's audit, run on 2026-11-03, wrote `Last audit: 2026-11-10`. A future date reads as fresh, so `curate` did not prompt for the next audit until a week later than it should have. `curate` now treats a `Last audit:` date in the future, or one that is not a date, like a missing one. `audit-context` now takes the date it writes from the system clock, not from the model's sense of the date.
+
+**Consumer notes.** If your memory index holds a future `Last audit:` date, the next `curate` should ask for an audit. Both checks are instructions to the agent, not a script; no fixture or seeded run has measured them.
+
+### `curate`: two fallback checks work under ugrep (#378)
+
+`curate` Step 0 checks a downloaded `gotcha-headers.sh` or `hypothesis-due.sh` with `grep -q '^. "$log"$'` (#268, v1.55.0). In a Claude Code shell, `grep` runs ugrep, which reads the `$` before `log` as an anchor. So the check refused every whole download and the run exited 127. That fails safe, but the fallback could not succeed where the skill mostly runs. Both checks now escape it as `\$log`. Both now accept the real script and refuse an empty copy under ugrep 7.8.4, GNU grep 3.12 and busybox 1.37. Fixture B checks cut-off copies under GNU grep only.
+
+**Consumer notes.** Only `curate` without a clone is affected. Reinstall it, or in an adapted copy change `"$log"` to `"\$log"` in the two `# No clone?` checks.
+
+**Internal.** Lint rule 24 now fails on an unescaped `$` before the end of a check text, unless the check uses `-qF`. #189 had closed this class with a one-off sweep; the rule measured matches with GNU grep, so it passed. Fixture cases A17 and A18 seed a mid-pattern `$` and an end anchor. Rule 24 and fixture B still run GNU grep, so other ugrep differences pass unseen. Reverting the fix makes the rule report all four sites.
+
+### `review-changes` Step 1 runs a script (#333)
+
+Step 1's baseline and size bash moved into a new `scripts/review-baseline.sh`, so the skill no longer carries it. The skill runs it from a framework clone, or fetches it and checks the download's last line. The script prints the four size terms, the changed files, and `ROOTFALLBACK=` and `BASE=` as its last two lines. The skill reads `BASE` from them. An empty size term now prints `none`. Two cases that read as clean now stop or warn. A branch with no history in common with the baseline prints `BASELINE UNRESOLVED (NO MERGE BASE)`. A bare repository exits 2.
+
+**Consumer notes.** `/review-changes` now needs `scripts/review-baseline.sh`, from a clone of this framework, or it fetches it (`adopt.md`). Without either, Step 1 stops at its `BASE` guard instead of reviewing. A project that edited Step 1's bash keeps its copy until it takes this version.
+
+**Internal.** `tests/fixtures/baseline-fallback/` now runs the script, and the skill's caller lines under four caller shell modes. It adds rows for a missing script, untracked lines from a subdirectory, each size term and file listing, a bare repository and an orphan branch. Each of its seven ablations mutates the script and goes red. So did eleven mutants of the size terms and listings that two reviews ran. The editor comments from `docs/rationale/review-changes.md` moved back beside their code.
+
+### Lint rule 12 scans commit messages (#247)
+
+**Internal.** A private name reached a public branch in a commit message: the file was fixed and `git commit --amend --no-edit` kept the old message. Rule 12 now also scans the messages of `origin/master..HEAD`, and a new `.githooks/commit-msg` hook refuses a message that names a listed project of 6 or more characters. The hook skips `#` lines, which git strips; rule 12 still reads a `-F` message that keeps them. `tests/fixtures/private-names/` seeds a leaking commit, an amend that keeps it, a name only in a branch line and a missing list. PR titles and bodies stay unscanned, because CI has no name list. No adopter-installed file changes.
+
+## v1.55.0 (2026-11-26)
+
+**MINOR.** `curate` and `savepoint` commit only lines the session wrote (#318), and `curate`'s four script fallbacks check the download (#268). No consumer has to act, so rule 1 of `templates/release.md` Step 2 does not fire. `curate` gains a commit rule it did not have, which is new behaviour, so this is MINOR on the v1.51.0 precedent. The candidate block was headed v1.54.2.
+
+Adopter-facing size: −47 bytes (`templates/`, measured against v1.54.1).
+
+### `curate` and `savepoint`: commit only lines this session wrote (#318)
+
+Two sessions shared one checkout, and one session's commit after `/curate` took the other's uncommitted lines in `memory/MEMORY.md`. A per-file rule does not stop that: `curate` edits the same file. `savepoint` Step 4 now reads `git diff HEAD -- <path>` before each commit and commits a file only when every changed line is the session's own; it lists the rest and asks. `curate`, which said nothing about committing, says the same in Step 6. It is an instruction, not a script: uncommitted lines carry no author.
+
+To pay for it, `curate` Step 4 points at Step 3 for closing a finished work item instead of repeating it, and drops the note on the retired doc sync checks (#367, recorded under v1.54.1) and a closing line; the header and introduction are shorter.
+
+**Consumer notes.** No action required. To carry it into an adapted copy, copy the **If you commit** paragraph in `curate` Step 6 and the paragraph starting "In any git" in `savepoint` Step 4.
+
+### `curate`: the four script fallbacks check the download (#268)
+
+`curate` Step 0 fetches a script with curl when there is no clone: `gotcha-headers.sh`, `verify-runner.sh`, `hypothesis-due.sh` or `autoload-size.sh`. An HTTP 200 with an empty body ran as an empty script and exited 0, which reads as a clean result. Each fallback now uses the file only if its last line is the script's; otherwise the path still points at the missing clone and the run exits 127, which `curate` already says is not a result. `release`, `review-changes` and `update-drift` have had the same check since #265/#266.
+
+**Consumer notes.** If you use `curate` without a clone of this repo, reinstall it, or copy the four `# No clone?` lines into an adapted copy. With a clone, nothing changes.
+
+**Internal.** Lint rule 24 (`tests/lint/fetch-validates.sh`) fails on an unchecked fetch, and on check text that does not match the script's last line or also matches an earlier one.
+
+## v1.54.1 (2026-11-25)
+
+**PATCH.** Two `curate` steps that caught nothing here are retired, inside existing files. No consumer has to act and nothing new is added, so rule 2 of `templates/release.md` Step 2 fires, on the v1.52.1 and v1.52.2 precedents. The candidate block was headed v1.55.0; the diff classifies as PATCH.
+
+Adopter-facing size: −1758 bytes (`templates/`, measured against v1.54.0), all in `curate` and paid on every `/curate` run.
+
+**Internal.** `CLAUDE.md` gains sentence and paragraph limits for new internal prose, from ASD-STE100, with no compliance claim (#369).
+
+### `curate`: two steps retired for no catch (#367)
+
+`curate` Step 0 sub-step 4 (index self-consistency) and Step 4's doc sync checks (project file Architecture, Key Commands, runbook) are retired. Each was preregistered on 2026-11-15 to be kept only if it caught something in 2 of the next 8 `curate` runs in this repo; after three runs neither had a catch, and the engineer chose to cut now rather than wait, and without the adopter ask (#308) that #367 proposed (H-036, H-037). The evidence is from this repo only. The work-item check, formerly 4.4, stays as Step 4, and the report's "Doc sync" line becomes "Work items". `docs/GUIDE.md`, the guide diagrams and the rationale follow.
+
+**Consumer notes.** No action required: an installed `curate` keeps working. To carry the cut into an adapted copy, make three edits:
+- Step 0: replace sub-step 4 with `4. **RETIRED** (index self-consistency, #367).` Keep the numbers of sub-steps 5 and 6, because other text cites them.
+- Step 4: rename `## Step 4 — Doc sync check` to `## Step 4 — Work-item check`, delete items 1–3 and keep item 4.
+- Step 6: delete the **Index self-consistency** line and replace **Doc sync** with **Work items**.
+
+Re-add either check only with a catch to point at.
+
+## v1.54.0 (2026-11-20)
+
+**MINOR.** A new user-global skill, `savepoint`, for the cheap step between "task done" and clearing the context. No consumer has to act, so rule 1 of `templates/release.md` Step 2 does not fire; a new template is a new artifact, so rule 2 makes it MINOR, on the v1.40.0 precedent (`templates/review-profile.md`).
+
+Adopter-facing size: +7398 bytes (`templates/`, measured against v1.53.0): `savepoint` +6701 (paid only when it runs), `README` +507, `project-file` +190 (one Before You Start row, paid every session).
+
+**Consumer notes.** Nothing breaks. To adopt: install `.claude/skills/savepoint/SKILL.md` user-globally (Claude Code) or keep `templates/savepoint.md` as a task-boundary prompt; add the Before You Start row "A task is done, before clearing the context"; then run it once and approve the `## Savepoint` block it proposes for your project file. A current copy contains the strings `Handoff lives in:` and `never "safe to clear" on a commit that did not happen`.
+
+**Internal.** The session-start ratchet baseline moved from `tests/lint/autoload-baseline.tsv` to the gitignored `memory/` (#362); this repo's `CLAUDE.md` gains its own `## Savepoint` block.
+
+### New skill: `savepoint`, a cheap handoff between tasks (#363)
+
+`templates/savepoint.md` (user-global; reference install `.claude/skills/savepoint/SKILL.md`) is the step between "task done" and clearing the context. It refuses while a background task, uncommitted change, passed-but-unactioned gate or declared blocking check is open; **replaces** the handoff's top block (open items with absolute dates, rulings given only in chat, questions and promises to other sessions word for word, jobs to re-create, scratch files to keep), keeping what the repo marks as standing; commits by the repo's route, in a separate worktree for the PR route and never merging; then says "safe to clear". Each repo declares six lines in a `## Savepoint` block in its project file, including where the handoff lives: a handoff outside git (a tool's memory directory, a backed-up folder) is checked against disk and not committed; with none, the skill proposes one and stops. `curate` stays the end-of-day pass. Adopters who want it install it; no one has to act.
+
+## v1.53.0 (2026-11-16)
+
+**MINOR.** No consumer has to act, so rule 1 of `templates/release.md` Step 2 does not fire; three new scripts (`gotcha-headers.sh`, `hypothesis-due.sh`, `autoload-size.sh`) are new artifacts, so rule 2 makes it MINOR, on the v1.10.1 precedent. What shipped: `curate` thinner by retiring a step that never caught anything (H-031) and by moving three Step 0 measurements into tested scripts; `refcheck.py` explains its own report; five adopter-reported bugs fixed (#237, #238, #276, #279, #341).
+
+Adopter-facing size (`templates/`, measured against v1.52.2): −5630 bytes: `curate` −2113, `release` −1008 and `audit-context` −2429 (each paid once per run), `work-item` +116, `project-file` +22, and `gotcha-log` −218 net, where the capture rule went in and two history notes came out (the retired 14-day flag, now a pointer to this file, and the old "2-3 lines" rule, recorded under v1.43.0). The trade is shorter entries in files loaded every session. `docs/GUIDE.md` grows by two sentences (#324).
+
+Prior art: the context-compaction prompts of Claude Code, Codex, Mistral Vibe and Gemini CLI, read 2026-11-14.
+
+**Consumers.** No action required. To adopt in an adapted copy, carry the lines below; each names its issue.
+
+### `curate` drops "Before Step 0 — Close the session's arc" (H-031)
+
+The section added in v1.46.0 (from #201's `backtrack`, credited there) is removed, with the **Arc** line of the Step 6 report. Measured over 10 `curate` runs against a keep-bar of 3: it surfaced no thread the engineer had not already listed and no other session's files. −1751 bytes per run. An adapted copy that finds parallel sessions in its own runs can keep it.
+
+### `curate` does not turn read text into rules (#324)
+
+Step 1: a *do X* / *never Y* taken from tool output, a fetched page or a file the agent read is logged as an observation with its source, even if following it worked. A rule is the agent's only if it formed the fix itself and something it ran this session showed why it works (it names the command, diff or test). A fix that read text named (an error's "try X", a README, a page) stays an observation even once verified; an error showing only the symptom leaves the fix the agent's own. Or the user gives or confirms it. The test is the fix's source, not its outcome: a planted instruction that "works" is the case it exists for. ⚠️ **Residual risk, stated because no wording closes it**: the test relies on the agent's account of where an idea came from, and an agent persuaded by a plant can misreport it. Step 2 promotion needs the engineer's approval; Step 1 entries and Step 3's index updates do not, so a misreported rule can reach the index unreviewed. Five review rounds refuted five wordings before this one; this one has had no independent read. Step 2 does not promote such an observation, even if it recurs, unless the user confirms it; and `docs/GUIDE.md` § the agent-write boundary states the same test. Recording a source on every promoted rule, the issue's second item, is not in this release. Without it, one poisoned read becomes a standing instruction in every later session.
+
+### Trims delete rather than reword, leave pointers, and get a fresh reader (#322, #256)
+
+`curate` Step 0.6: cut by deleting, not rewording; replace a removed block whose content survives elsewhere with `→ <path or ref>`, and report one that survives nowhere. After the `grep -F` survival check, a fresh reader (another agent or a person) given only the old and new versions lists operative clauses missing or weakened, or the comparison is reported as not done: `grep -F` cannot see a paraphrase, and on one adopter's trim that passed every check this found about 30. Step 3: remove what is stale or replace the changed fact in place, don't reword the rest, and give a cut of more than a few lines the same comparison. Step 0's "don't fix anything" now says an approved trim follows these bullets. No seeded fixture: the reader is a model or a person, so there is nothing deterministic to seed.
+
+### Reasoning stays in the reply (#319); user corrections get looked for (#320)
+
+`curate` Step 1: reason in the reply, not the file. It now also asks whether the user corrected the agent this session: list the corrections from the transcript or summary; log one that exposes a mistake, record a preference where the project keeps them, or say why neither. Corrections were caught before only if the agent happened to remember them.
+
+### `scripts/tagfree.sh` refuses the placeholder and cannot hang (#276)
+
+`tagfree.sh vX.Y.Z` with the placeholder left in reported the tag free (exit 0); a tag not shaped `vN.N.N` (optional `-rc1`/`+build` suffix) now exits 2, CANNOT VERIFY. `ls-remote` runs with `GIT_TERMINAL_PROMPT=0` and, where `timeout` exists, a 30 s limit; a timeout exits 2. Both were already in agent-ready-papers' adapted copy. A fresh reader then found a false free: with no `origin` remote, `ls-remote origin` read a `./origin` directory as the remote. The script now resolves origin's URL first (exit 2 if none) and rejects a name `git check-ref-format` refuses (`v1.2.9-a..b`).
+
+### `curate` Step 0 says CANNOT MEASURE instead of 0 (#238)
+
+The read-surface command printed `0` when `memory/` and `docs/work-items/` are absent (a layout using a tool's own memory directory), which read as under budget. It now prints `CANNOT MEASURE`, and the step says to point the command at the project's real roots. +270 bytes.
+
+### `curate` Step 1 files a gotcha where the log says (#237)
+
+A new entry goes at the top of a log that says it runs newest-first, else above its **first** index heading (`^#+ (Promoted|Mechanized)`), else at the end. "Above `^#+ Promoted`" filed entries below the Mechanized table in a newest-first log whose Mechanized section comes first. The split check now counts both headings. +83 bytes.
+
+### `refcheck.py`'s gitignored-directory example is stable (#341)
+
+The "e.g." reference under RESOLVED INSIDE A GITIGNORED DIRECTORY was picked in hash order, so identical runs printed different rows and two reports could not be diffed. It is now the smallest hit. Fixture T76 checks the row across eight hash seeds; it fails on the old code.
+
+### `refcheck` SPEC names the linked-worktree skip (#279)
+
+`SPEC.md` now lists a fourth cause of `UNRESOLVED`: the target exists only in one of the repo's own linked worktrees, which the walk leaves out and the report lists under `LINKED WORKTREES NOT SEARCHED`. It also states the remaining gap (worktrees of a `--separate-git-dir` repo, or nested ones, are still walked). Documentation only.
+
+### Capture happens when found, and before compaction (#326, #323)
+
+`templates/gotcha-log.md` now says when Capture happens: when the problem is found, since a context compaction before session end loses it; write pending entries before one, and ask its summary to keep the user's corrections verbatim. The project file's gotcha-log row adds "log a fix when found". This goes where capture is described rather than in `curate`, which runs after any compaction; the issues' `templates/README.md` rows are not added.
+
+### Savepoints quote the ask (#321)
+
+`templates/work-item.md` Current Status: quote the ask the next step serves, verbatim from the user's message and dated.
+
+### `curate` sub-step 6 runs `scripts/autoload-size.sh`; the verify runner flags two probe shapes
+
+Sub-step 6 now runs a shipped script on the auto-loaded set (project file first, then the rest; `--instructed` files are listed, not summed). It sums characters against the 35k soft target, flags a project file over 15k or an empty one, and measures table padding (spaces beside pipes, delimiter dashes, fenced blocks excluded). Near or over budget (from 31.5k characters, a stated choice) it prints the order to work in: formatter padding, narrative footers, the trim rules, then the engineer. Exit 0 under the soft target, 1 at or over, 2 a file it could not read or count, never a short total. The over-budget bullets leave the skill; the trim rules stay, now including the protected-sections rule, because Step 3's trims use them under budget too. `curate` −463 bytes. `adopt.md` lists the script.
+
+`scripts/verify-runner.sh` prints a note under a probe written `&& echo X || echo Y` (exits 0 either way) or as a recursive grep on an absolute or variable path with no `[ -d ]`/`cd … &&` guard, and a closing `! NOTE (N)` line. Notes, never dispositions. Sub-step 3 keeps its examples: a fresh reader showed they are needed when writing a probe, before the runner runs it. Zero notes across six repos' real probes.
+
+Review: a fresh reader (old vs new `curate` plus the scripts' output) and two lens rounds; every finding fixed, each with a fixture row (autoload-size A1-A11, verify-runner N1-N3b).
+
+### `refcheck.py`'s report explains itself; `audit-context` Step 4 −2.5k (#332)
+
+Step 4's prose describing the report (the rung key, the section list, the worktree, shape and extension notes, why the third outcome stays separate) moves into the checker's output. Each legend prints only when its section has members, and the exit-2 reporting note only on an exit-2 run, so an audit pays for an explanation only when it has something to explain. Step 4 keeps what the agent acts on: the verdict is the outcome, an undecided reference is neither a defect nor a pass, keep every printed section in the report, carry `UNCONFIRMED` to Step 9, and the exit-status gate. On this framework's own run the output grows 282 characters (the rung legend); the skill shrinks by 2475 bytes, paid once per audit. A fresh reader comparing the old Step 4 with the new Step 4 plus the output found four losses (two dropped "report it" instructions, the gate idiom printed only on exit-2 runs, an overclaim); all four are fixed. The legends are now normative and asserted by fixture rows L1-L5b, which include absence checks where a legend must not print.
+
+### `refcheck.py` prints a summary by default (#306)
+
+`PATH SHAPES NOT EXTRACTED`, both `SKIPPED` sections and `LINK URLs NOT CHECKED` now print their header and count only, marked `(rows listed with --verbose)`; `--verbose` restores the full listing. `FINDINGS`, `UNCONFIRMED` and `RESOLVED BELOW RUNG 1` list in full either way (Step 4 keeps lower-rung resolutions visible, for wrong-twin spotting), and the verdict and exit codes are unchanged. On this framework's own Step 4 run the report drops from 3.5k to 2.0k characters, paid on every audit and every liveness re-run. Step 4 says the shapes section *counts*; its code-block comment repeated the next paragraph and is gone (−71 bytes). Fixture rows S1-S3 hold the default to `--verbose` and a mutant that summarises `FINDINGS` is caught; the existing rows run with `--verbose`. A caller that parsed the hidden rows needs `--verbose`. The trade: a wrongly placed `<!-- placeholder -->` or deletion marker was visible only as a listed skip, and by default is now only counted; `SPEC.md` records it.
+
+### `refcheck.py` proves itself alive; `audit-context` Step 4 drops the manual seed
+
+Every run of the Step 4 checker now seeds its own breaks in the same pass: a fabricated local path and, when a real neighbour is reachable, a throwaway neighbour repo with a random name holding one present and one absent path, which only a rung 4 that searched it resolves and misses correctly. It prints `LIVENESS` when all are ruled correctly, strips them from every section, and otherwise exits **70** (`CHECKER NOT ALIVE`), overriding the verdict; a seed that cannot be written also exits 70. Step 4 told the agent to do both by hand on every audit. Step 4's exit codes and Step 9's report name the 70 case. The seed is kept outside the audited tree, so a `TMPDIR` inside the repo does not fail a healthy run. Fixture cases T70/T70b/T71/T75 and mutants T72-T74 (rung 4 skips, searches nothing, lists nothing), each shown to fail with the behaviour removed; ablation A3's kill set widened from one row to eight, because the rung-4 seed now catches that mutant too.
+
+A caller that treated any non-zero exit as failure is unaffected; one that matched exit codes 0/1/2 exactly sees 70 only when the checker is broken.
+
+### `curate` sub-step 2 runs `scripts/gotcha-headers.sh`
+
+The gotcha log's headings and Promoted rows, with the entry count reconciled against `**Problem**` lines, now come from a shipped script instead of a grep + awk + grep the agent re-derived. Exit 0 reconciled, 1 not (it names the lines), 2 nothing examined. Promoted rows inside a comment count, because adopters fill in the template's commented table: on 37 real logs the old extractor and the script agree on 36, and on the 37th the script finds the 7 rows the old one missed. Fixture `tests/fixtures/gotcha-headers/`. To adopt in an adapted copy: replace sub-step 2's extractor block with `bash "$GH" <log>`; a current copy contains `gotcha-headers.sh`.
+
+### `curate` sub-step 5 reads `scripts/hypothesis-due.sh`, not the hypothesis log
+
++569 bytes in `curate`. It replaces reading the whole hypothesis log on every `curate` run: 25.4k → 5.1k on this framework's own log, 7.5k → 1.2k and 8.8k → 3.8k on two adopters'.
+
+The new script prints each entry's heading, Review-by, trigger and status lines, the open and dormant counts, and flags a past date, a condition to check (alone or as "date or condition, whichever is first"), and a status that says triggered, so the agent reads only the entries that are due. A log it cannot read as one (no `###` heading, an unclosed comment or fence) exits 2 rather than reporting 0 open. It accepts the field spellings seen in the wild, including inline labels (`**Trigger.** … **Review by** 2026-12-31.`), which a first draft missed on a downstream log (11 of 12 entries reported as lacking a Review-by). A past date is flagged as a question, since a Review-by line can carry other dates. Fixture `tests/fixtures/hypothesis-due/`: 25 cases, 25 ablations; output byte-identical under mawk and busybox awk (gawk and macOS awk not tested). `adopt.md` lists the script with the other two `/curate` needs. The curl fallback runs the download unchecked, as the other two do (#268).
+
+A clone or the curl fallback supplies the script, as for sub-step 2.
+
+### `curate` Step 0 drops text that lives elsewhere
+
+−364 bytes in `curate`, paid every session end. Deleted: "zero commands extracted is a defect", which `verify-runner.sh` prints itself; a sentence that pointed at the scoring rules a second time; three adopter anecdotes in sub-step 6, moved to the curate rationale. No instruction changed. A fresh reader ruled on a larger cut: the four ways a probe passes while false, the guarded-probe template, the fenced-examples rule, the padding bullets and the entity-pass note each change what an agent does when the rationale is not at hand, so they stay.
+
 ## v1.52.2 (2026-11-06)
 
 **PATCH.** One `review-changes` change inside existing files: no consumer has to act and nothing new is added, so rule 2 of `templates/release.md` Step 2 fires, on the v1.10.1 precedent. `templates/` shrinks by 2360 bytes, paid on every `/review-changes` run.

@@ -252,7 +252,7 @@ where the block reassigns BASE to `@{u}` and makes HEAD an ancestor by construct
 | state | `$BASE` resolves | fallback fires | diff empty | reported |
 |---|---|---|---|---|
 | baseline unresolvable | no | yes | maybe | unresolved-baseline finding |
-| root-commit fallback (#149) | yes (to root) | yes | yes, if one commit | finding, via `ROOTFALLBACK` |
+| root-commit fallback (#149) | yes (to root) | yes | yes, if one commit | finding, via the printed `BASELINE UNRESOLVED (ROOTFALLBACK=1)` |
 | **HEAD contained in `$BASE`** | **yes** | **no** | the `$BASE`...HEAD term only | **"nothing to review"** |
 
 Found by running the skill on a branch carrying three unreviewed commits after a concurrent
@@ -469,7 +469,7 @@ the skill at all: with the first fence as the file's opening construct a correct
 reported as unclosed, but with anything above it — a heading is enough — the file goes entirely
 silent and a genuine lossy row is lost. Both measured (#150).
 
-**Why the `set -e`/`|| :` guards in the Step 1 baseline block are shaped as they are.** Measured
+**Why the `set -e`/`|| :` guards in the Step 1 baseline (now `scripts/review-baseline.sh`) are shaped as they are.** Measured
 failure modes: a repo with no remote and no `main`/`master` died at the candidate loop with no
 output at all; without `|| :`, `set -eo pipefail` kills the shell before the message that reports
 the failure; and an empty repo was told to run `git show --stat` with no argument. Four modes are
@@ -595,6 +595,8 @@ Combine all lens reports. Structural hits from Step 1.5 do not enter this table 
 
 ### Step 3.1
 
+**Lightened 2026-12-05.** The step asked, for each finding, whether a check could have found it, and logged the answer in a report table. In the five rounds logged on 2026-11-26 it added no `live` row to the Mechanized table, and in #387 it was skipped under time pressure (H-027, refuted as written 2026-11-29, which named the step a retire candidate). It is lightened, not retired: this repo's table holds 6 `live` rows, and lint rules 16 and 17 trace to this skill. In those five rounds, the findings that became checks were written in the same PR, so the step now asks for that directly. The per-finding triage and its report table are retired. Re-add them only with a catch the same-PR rule missed. The text below is the original reasoning; the placeholder and adjacent-measure warnings still apply.
+
 Run this on the findings already in context. It spawns no subagent and needs no new context — it costs the output tokens of the triage itself and nothing more.
 
 For **each** finding, answer one question: **could a deterministic check have found this?**
@@ -627,77 +629,19 @@ The Unclassified list is not cosmetic and is not made moot by a HIGH file elsewh
 
 **Two rounds maximum.** A third runs only when round 2 found **the same defect a second time** — a second instance anywhere, in this file or another, which makes it a class rather than a one-off. ⚠️ **When that trigger fires, the remedy is a census before it is a round**: enumerate every site the class could occupy and check them all at once. This framework needed three rounds to stop finding instances of one defect, and the thing that ended it was a one-line enumeration, not the third round.
 
-⚠️ **A cost decision, and it buys the risk named above**: a cap ships the introduced defects instead of catching them. What makes the trade pay is that **within a single target, tokens per acted finding rises with each round** — on the one recorded four-round sequence it roughly tripled from round 1 to round 4. Re-derive before quoting: `awk -F'\t' '$(1)~/^2026-/ && $(10)>0 {print $(5), $(4), $(6)/$(10)}' <ledger>`, compared **within one target**; aggregating across targets hides the effect and once read as flat here. **Re-open the cap on a measured rise in that per-target ratio's flattening, or on a class of defect a capped round demonstrably shipped — not on one missed finding**, which is the trade working as described.
+⚠️ **A cost decision, and it buys the risk named above**: a cap ships the introduced defects instead of catching them. What makes the trade pay is that **within a single target, tokens per acted finding rises with each round** — on the one recorded four-round sequence it roughly tripled from round 1 to round 4. Re-derive before quoting: `awk -F'\t' '$(1)~/^2026-/ && $(10)>0 {print $(5), $(4), $(6)/$(10)}' <ledger>`, compared **within one target**; aggregating across targets hides the effect and once read as flat here. **Re-open the cap on a measured flattening of that per-target ratio, or on a class of defect a capped round demonstrably shipped — not on one missed finding**, which is the trade working as described.
 
-State the lens set and the ceiling **before** starting; record the cost after. Left unbudgeted, a review tends to expand toward the most expensive form available — observed here as four lenses on one diff, two stopped part-way for cost.
+The budget step (state a ceiling, record the cost, decide the lens set up front) was retired on 2026-11-28. Its origin was one review that ran four lenses on one diff and stopped two part-way for cost. After that, no catch is attributed to it in the maintainer's records (`memory/review-ledger.tsv`, `memory/gotcha-log.md`, session notes). Only 17 of 95 ledger rows since 2026-10-01 recorded a cost. Re-add it only with a catch to point at. The rules below survive in Step 2.
 
-- **Decide the lens set up front.** Stopping a reviewer part-way spends its cost to that point and returns nothing. A lens not worth its cost should not be started.
 - **Never run a lens for a class a deterministic check covers *completely*.** Partial coverage is not coverage: where the tier table mandates a lens and a check covers only part of its class, the tier table wins — say which part the check already settled, and let the lens have the rest.
 - ⚠️ **Do not economise by collapsing lenses into the author's own context.** This is about *whose context* the reviewer holds, not how many run: one independent reviewer instead of four is a legitimate saving, and the magnitude gate prescribes that for small diffs. Asking the questions inside the context that wrote the change is not — that reviewer holds the author's blind spots, the failure this skill exists to prevent. Measured twice: two lenses once returned **disjoint** findings; and on a four-lens round *every* lens found the top blocker while **two of them each found a blocker no other lens did**. Breadth buys the defects nobody predicted — not disjointness.
-- **Promote rather than re-catch.** Step 3.1 triages each round's findings into checks; this is where the loop closes. **Read the Mechanized table in Step 1, before choosing lenses** — not here, which is read before Step 3.1 has ever run. ⚠️ A `live` row is not a reason to drop a lens the tier table mandates: it covers one *shape*, a lens covers a *class*, and the bullet above governs — partial coverage is not coverage. Use it to narrow a lens's scope, never to skip one.
+- **Promote rather than re-catch.** Step 3.1 asks for the check in the same change, and records only the too-big remainder as `proposed`; this is where the loop closes. **Read the Mechanized table in Step 1, before choosing lenses** — not here, which is read before Step 3.1 has ever run. ⚠️ A `live` row is not a reason to drop a lens the tier table mandates: it covers one *shape*, a lens covers a *class*, and the bullet above governs — partial coverage is not coverage. Use it to narrow a lens's scope, never to skip one.
 
 ### Comments moved out of the skill's bash blocks, 2026-11-06
 
 An agent running these blocks does not need them; an editor of the blocks does. Read them before changing Step 1, the magnitude gate or Step 1.5. Each group is followed by the line of code it sat above.
 
-**Step 1, baseline block:**
-
-```text
-# Every arm ends in a success, or `set -e` aborts before the fallback that is the
-# one place reporting the failure.
-    ^ above: BASE=$(git symbolic-ref --quiet --short refs/remotes/origin/HEAD) ||
-
-# Fully qualified: `rev-parse` resolves refs/heads/ first, so a LOCAL branch named
-# `origin/main` would win and silently reintroduce #64.
-    ^ above: BASE=$(for c in refs/remotes/origin/main refs/remotes/origin/master main master; do
-
-# On the default branch HEAD...HEAD is empty, so the upstream is the baseline.
-    ^ above: if [ -n "${BASE:-}" ] && [ "$(git rev-parse --abbrev-ref HEAD 2>/dev/null)" = "${BASE##*/}" ]; then
-
-# An empty or dangling BASE diffs to nothing, which is what a clean tree yields.
-# The fallback is NOT "the whole branch": three-dot excludes the root's own
-# content, so a one-commit repo diffs to NOTHING (#149). No `${BASE:-sentinel}`
-# placeholder — any sentinel word is a legal branch name.
-    ^ above: ROOTFALLBACK=          # initialised, or a later `set -u` reader aborts on it
-
-# `|| :` is load-bearing: without it `set -eo pipefail` kills the shell here and
-# prints nothing. Four SHELL-OPTION modes are seeded in the fixture — the axis
-# matters, because the block was broken only in the ones without `set -e`.
-    ^ above: BASE=$(git rev-list --max-parents=0 HEAD 2>/dev/null | tail -1) || :
-
-# PRINTED as well as set: a shell variable does not reach the next tool call and
-# this one degrades toward PERMITTING a clean result. Key off the printed token.
-    ^ above: { echo "BASELINE UNRESOLVED (ROOTFALLBACK=1) — fell back to root commit $BASE,"
-
-# #153 — a baseline can RESOLVE and still leave every term legitimately empty
-# (HEAD already contained in $BASE). No other guard fires, so unreviewed commits
-# report as a clean review. A diagnostic, not an abort.
-# ⚠️ The equality case is EXCLUDED, or this fires on the commonest pre-commit
-# state there is, and a guard that cries wolf is skipped.
-    ^ above: if git merge-base --is-ancestor HEAD "$BASE" 2>/dev/null &&
-
-# #145 — no `git diff` variant lists a file git has not seen, so the carve-out for
-# "any new file in a HIGH path" fired on a class this step could not observe.
-# Step 1.5 having its own `ls-files` is no substitute: it checks markdown, not tiers.
-# ⚠️ ROOT-ANCHORED on purpose: `ls-files` defaults to the CWD SUBTREE while every
-# term above is repo-wide, and this skill runs with the cwd of whatever repo is
-# under review.
-    ^ above: git -C "$(git rev-parse --show-toplevel)" -c core.quotePath=false \
-```
-
-**Magnitude gate, line count:**
-
-```text
-# Untracked lines count too — none of the three terms above sees them (#145).
-# No `xargs -r` (a GNU extension) and no plain `xargs` either: on empty input that
-# runs `wc -l` with no argument, which reads stdin and BLOCKS on a terminal. The
-# form below prints 0 on an empty list. ⚠️ Not verified on BSD/macOS.
-# ⚠️ `-z`, not a plain list: `ls-files` C-QUOTES any path with a non-ASCII byte, a
-# tab or a newline, and `wc -l < "$f"` then opens nothing — measured 5 against a
-# true 105. Same quoting hits the TIER listing, hence `core.quotePath=false`.
-# `|| echo 0` keeps a broken symlink from aborting the stream under `set -e`.
-    ^ above: git -C "$(git rev-parse --show-toplevel)" ls-files -z --others --exclude-standard |
-```
+**Step 1, baseline block, and the magnitude gate's line count:** moved with their code into `scripts/review-baseline.sh` (#333), where an editor reads them and an agent running the skill does not.
 
 **Step 1.5, checker call:**
 
@@ -705,3 +649,22 @@ An agent running these blocks does not need them; an editor of the blocks does. 
 # The tail check matters: an empty or cut-off 200 response would run, report nothing, and exit 0.
     ^ above: [ -f "$CHECK" ] || { _mc=$(mktemp) && curl -m 10 -fsSL https://raw.githubusercontent.com/ducroq/agent-ready-pr
 ```
+
+### The adversarial lens's claim paragraphs, moved out of the skill (2026-11-26)
+
+A reviewer needs the rule, not its reasons, so these left the lens prompt verbatim:
+
+> Do not attempt to register it here: this lens reports, it does
+> not write, and a hypothesis needs a Method and a Revisit trigger that the
+> reviewer of a diff is not placed to supply. `templates/hypothesis-log.md` says
+> what an entry requires, and it is written **by the author, at the time of the
+> claim** — not deferred to `/curate`, which runs at end of session and so
+> reinstates exactly the delay the log exists to remove. `/curate` Step 0 sub-step 5
+> keeps the entries that exist honest, reviewing open ones for staleness and due
+> dates;
+> it does **not** detect a claim that never got an entry, so writing it at claim
+> time is the only thing that does.
+>
+> A separate
+> "verify your claims" step is skippable in exactly the cases where it matters.
+> Making the check travel with the claim is what makes omitting it visible.

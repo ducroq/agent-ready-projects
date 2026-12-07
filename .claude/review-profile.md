@@ -83,8 +83,8 @@ Check it in this direction: read each entry below, then find its tier above.
 
 - `templates/work-item.md`: five-section structure, no frontmatter, no lifecycle state machine
 - `templates/curate.md`: Steps 0-6 in order, work-item savepoint updates in Step 3
-- `templates/audit-context.md`: Steps 1-9 in order, work-item reachability in Step 5,
-  framework-version drift in Step 6
+- `templates/audit-context.md`: Steps 1-9 in order, work-item reachability in Step 5;
+  Step 6 is a tombstone pointing at `update-drift` (retired 2026-11-28)
 - `templates/review-profile.md`: the profile format the skill reads; a change here invalidates
   every adopter profile written against the old shape
 - `docs/GUIDE.md`: all claimed paths resolve, no broken anchors, version badge matches CHANGELOG
@@ -99,14 +99,15 @@ Check it in this direction: read each entry below, then find its tier above.
   oracle** (#185) — a change here reaches every adopter who runs the step. Two invariants that
   live only in the source today and were each violated in one session: it must not contradict
   `SPEC.md`, which is normative and is NOT edited by the same change by default (SPEC's rung-2
-  rule — *search the working tree, not the git index* — is the one that bit); and every report
-  section it prints must be described in `templates/audit-context.md`, per its own header
+  rule — *search the working tree, not the git index* — is the one that bit); and since #332 every
+  section legend it prints is normative for the agent and is asserted by a fixture row
+  (L1-L5), because `templates/audit-context.md` no longer restates them
 
 ## Run budget
 
 **One round per release. Record each run in `memory/review-ledger.tsv`, with its `spend`.**
 
-**Cap sample (H-033)**: every fifth capped review in the ledger gets one extra round with a fresh lens. Classify what it finds as `missed` or `introduced`; that is the only measure of what the cap ships.
+**What the cap ships is not measured.** The sampled extra round was never run and was dropped 2026-11-25 (H-033, closed untested). Reopen it if an adopter reports a defect that a capped review of the same change passed.
 
 ⚠️ **The ledger's `tokens` column is final context, not spend** (#222). Every figure in this section was measured in it, including the old ≤250,000-token budget, which no round met in spend. Measured: the 15 reviewers on 2026-09-14 before the round cap (v1.42.0; v1.43.0 has none recorded) spent 9.8M input-token equivalents, ~655k each; the 11 after it (v1.44–45) 5.2M, ~476k each; the 14 on 2026-09-25, after the skills were thinned (v1.46.0–46.1), 2.2M, ~157k each (`memory/archive/hypotheses-closed.md` H-020). Read `spend` from the subagent transcript: one usage per `message.id` (a turn spans several lines), cache write ×1.25, cache read ×0.1, output ×5.
 
@@ -174,7 +175,9 @@ bash tests/lint/run.sh && bash tests/run-fixtures.sh
 ```
 
 ⚠️ **Both halves.** `tests/lint/run.sh` alone is a partial baseline — the fixture suite is
-where the seeded-defect and sensitivity guards live.
+where the seeded-defect and sensitivity guards live. **Locally, the fixture half is the suites
+the diff touches; CI runs every suite on every PR, and a release runs them all locally**
+(2026-11-17: the full suite takes ~3 min and was most of a wrap-up's test time).
 
 ## Always-full-depth carve-outs (project additions)
 

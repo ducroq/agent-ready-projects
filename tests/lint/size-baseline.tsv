@@ -3,8 +3,8 @@
 # The budget only goes DOWN. Growth in one file must be paid for by a shrink in
 # another. Raising it takes --raise-budget "<reason>" and every raise is
 # recorded below, oldest first — notes accumulate and are never replaced.
-# BUDGET 162550
-# SPILL 189991
+# BUDGET 160236
+# SPILL 186947
 # RAISED 2026-09-06 from 247526 to 247969: #133: the #118 remedy string shipped unconditional and can turn a resolved reference into an AMBIGUOUS finding; the caveat that scopes it is +443 b on templates/audit-context.md, seeded as T39/T40/N39 (reason restored 2026-09-06 — write_baseline used to overwrite each note with the next)
 # RAISED 2026-09-06 from 247969 to 248237: #140: UNRESOLVED had two causes printing one reason. +268 b on templates/audit-context.md, seeded as T41/T41b/N40 (reason restored 2026-09-06)
 # RAISED 2026-09-06 from 248237 to 248864: #149 (BLOCKER): review-changes could report a clean result on wholly unreviewed content — the root-commit fallback excluded the root, so a one-commit repo diffed to nothing and Step 1's terminator said 'nothing to review'. +627 b (measured; a draft of this line said +466, and the edit I called a trim was 77 b LARGER than what it replaced — third fabricated byte count in this session, same class as the defects being fixed) buys three runtime lines that name the excluded content and the companion command, plus a terminator clause the fallback cannot satisfy. THIRD RAISE TODAY: three correctness fixes to adopter-facing prose in one session, none paid by a shrink — if that keeps happening the budget is mis-calibrated, not the fixes. Seeded at tests/fixtures/baseline-fallback/
@@ -113,25 +113,56 @@
 # ratcheted down 2026-11-13 from 164313 to 162636, while docs/rationale/ grew 188284 -> 189846 (+1562): part of this payment MOVED (#131, #157)
 # ratcheted down 2026-11-13 from 162636 to 162365, while docs/rationale/ grew 189846 -> 189991 (+145): part of this payment MOVED (#131, #157)
 # RAISED 2026-11-13 from 162365 to 162550: premature lock inside this change (before review); against the pre-change budget 162636 the change is still -86 bytes
+# RAISED 2026-11-14 from 162550 to 163172: v1.53.0 candidate: compaction-prompt lessons (#319 #321 #322 #323 #324 #326, part of #256). +1466 drafted, cut to +622 by tightening and replacing two gotcha-log history notes with a CHANGELOG pointer; the rest is new curate rules (read-text source test, delete-not-reword, pointers) paid once per run
+# RAISED 2026-11-14 from 163172 to 164108: v1.53.0 candidate: compaction-prompt lessons (#256 #319 #320 #321 #322 #323 #324 #326). Two history notes in gotcha-log.md cut to pay part; the rest is new curate rules (fix-provenance test for read text, delete-not-reword, pointers, fresh-reader comparison, correction sweep), paid once per curate run
+# RAISED 2026-11-14 from 164108 to 164225: v1.53.0 candidate, merged with #327: audit-context Step 4 liveness moves into refcheck.py; the +117 is Step 4's exit-70 clause and Step 9's 'checker broken, no verdict' outcome
+# RAISED 2026-11-14 from 164225 to 164794: v1.53.0 candidate, merged with #327/#329: curate sub-step 5 reads scripts/hypothesis-due.sh output instead of the whole hypothesis log (25.4k -> 5.1k here); +569 is the invocation block
+# ratcheted down 2026-11-15 from 164794 to 164430, while docs/rationale/ grew 190558 -> 190933 (+375): part of this payment MOVED (#131, #157)
+# ratcheted down 2026-11-15
+# ratcheted down 2026-11-15
+# ratcheted down 2026-11-15
+# ratcheted down 2026-11-15
+# RAISED 2026-11-15 from 159670 to 159940: curate Step 0 reports CANNOT MEASURE instead of 0 when memory roots are absent (#238); +270, after #343's -1751
+# RAISED 2026-11-15 from 159940 to 160023: curate Step 1 files gotchas at the top of a newest-first log, else above the first index heading, Promoted or Mechanized (#237); +83
+# RAISED 2026-11-20 from 160023 to 167421: #363: new user-global skill templates/savepoint.md (6701 b, paid per invocation, not per session), its map rows in templates/README.md, and one Before You Start row in templates/project-file.md (paid every session). One record for the whole change, amended after review added the row and the cannot-complete clause, and again after two smoketests added where the handoff lives (in a git or outside one) and a review pass added the disk check on that declaration; last, three wording fixes from the adopter's second smoketest. NEW CAPABILITY, engineer's go 2026-11-20 to build now; requested by an adopter estate. No shrink attempted: the skill is the whole change.
+# ratcheted down 2026-11-23
+# ratcheted down 2026-11-25
+# ratcheted down 2026-11-25
+# ratcheted down 2026-11-26 from 165616 to 165611, while docs/rationale/ grew 187409 -> 187770 (+361): part of this payment MOVED (#131, #157)
+# ratcheted down 2026-11-26 from 165611 to 165611, while docs/rationale/ grew 187770 -> 187875 (+105): part of this payment MOVED (#131, #157)
+# ratcheted down 2026-11-26
+# ratcheted down 2026-11-26
+# ratcheted down 2026-11-26
+# ratcheted down 2026-11-26
+# ratcheted down 2026-11-26 from 163819 to 163741, while docs/rationale/ grew 184704 -> 184769 (+65): part of this payment MOVED (#131, #157)
+# ratcheted down 2026-11-26
+# ratcheted down 2026-11-26 from 163735 to 163142, while docs/rationale/ grew 184769 -> 185779 (+1010): part of this payment MOVED (#131, #157)
+# ratcheted down 2026-11-28
+# RAISED 2026-11-28 from 162133 to 162339: 2026-11-28 retire pass: review fixes scope the tombstones and name the adopt.md fallback; net still -803 vs master
+# ratcheted down 2026-11-28 from 162339 to 161665, while docs/rationale/ grew 184578 -> 185800 (+1222): part of this payment MOVED (#131, #157)
+# ratcheted down 2026-11-28 from 161665 to 160800, while docs/rationale/ grew 185800 -> 186098 (+298): part of this payment MOVED (#131, #157)
+# ratcheted down 2026-11-28
+# ratcheted down 2026-12-05 from 160511 to 160236, while docs/rationale/ grew 186091 -> 186947 (+856): part of this payment MOVED (#131, #157) -- review-changes Step 3.1 drops its per-finding triage and report table
 templates/adr.md	2115
-templates/audit-context.md	17679
+templates/audit-context.md	14434
 templates/checklists/architect-checklist.md	1263
 templates/checklists/implement-checklist.md	1329
 templates/checklists/qa-checklist.md	1836
 templates/checklists/README.md	1097
 templates/checklists/test-checklist.md	1234
 templates/coordination.md	3909
-templates/curate.md	19964
-templates/gotcha-log.md	10856
+templates/curate.md	17265
+templates/gotcha-log.md	10719
 templates/hypothesis-log.md	3570
 templates/memory-index.md	3388
-templates/project-file.md	6695
-templates/README.md	12042
+templates/project-file.md	6907
+templates/README.md	12549
 templates/release.md	13820
 templates/review-agent.md	5720
-templates/review-changes.md	19868
+templates/review-changes.md	16761
 templates/review-profile.md	6222
 templates/RUNBOOK.md	2795
+templates/savepoint.md	6904
 templates/test-fixtures/memory/decision-no-verify.md	185
 templates/test-fixtures/memory/observation-no-verify.md	185
 templates/test-fixtures/memory/pattern-no-verify.md	216
@@ -144,5 +175,5 @@ templates/test-fixtures/memory/verified-fail.md	166
 templates/test-fixtures/memory/verified-manual.md	155
 templates/test-fixtures/memory/verified-pass.md	135
 templates/test-verify-memory.md	6000
-templates/update-drift.md	14275
-templates/work-item.md	3860
+templates/update-drift.md	13410
+templates/work-item.md	3976
