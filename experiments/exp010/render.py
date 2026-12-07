@@ -1,4 +1,4 @@
-"""EXP-010 renderer (draft; not pinned). See experiments/backlog.md § EXP-010 "Rendering".
+"""EXP-010 renderer. See experiments/backlog.md § EXP-010 "Rendering".
 
     python3 -I render.py render <transcript.jsonl> <out.txt>   # writes the rendered file, prints a JSON summary
     python3 -I render.py pool <dir>                             # eligibility table for every *.jsonl in <dir>
