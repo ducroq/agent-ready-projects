@@ -492,7 +492,8 @@ echo "[15/25] the session-start set only ratchets down"
 # threshold invented here either — both numbers are ratchets.
 # ⚠️ memory/MEMORY.md is gitignored, so CI has half the population. The checker
 # SKIPS rather than measuring the remaining half, which would read as a large
-# shrink and fail the lock-it-in arm. A skip is counted, never folded into a pass.
+# shrink. A skip is counted, never folded into a pass. An unlocked shrink is a
+# NOTE on stderr (shown below), locked at session end.
 al_out=$(mktemp); al_err=$(mktemp)
 bash tests/lint/autoload-ratchet.sh . >"$al_out" 2>"$al_err"; al_rc=$?
 cat "$al_err"

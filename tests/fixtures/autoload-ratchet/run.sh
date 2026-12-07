@@ -2,10 +2,12 @@
 # Sensitivity fixture for lint rule 15 (tests/lint/autoload-ratchet.sh).
 #
 # A ratchet that never fires is indistinguishable from one that cannot. Every
-# case below seeds a movement the rule must still catch, in BOTH directions:
-# growth is the defect, but an unlocked shrink is also reported, because a
-# reduction nobody locks in drifts straight back — which is the entire failure
-# this rule was built after watching happen in one session.
+# case below seeds a movement the rule must still catch. Growth is the defect
+# and fails. An unlocked shrink is a NOTE that names the lock (engineer,
+# 2026-12-07): as a failure it forced a lock in mid-edit, 16 times. T3 holds the
+# note for bytes and T3b for index lines; only they go red if the old failure
+# returns. T8 and T9 passed before this change too: they hold what must stay
+# true beside it (growth past the ceiling fails; a lock, once taken, binds).
 #
 # CASE COUNTS ARE COMMANDS, NOT DIGITS:
 #   t/n  grep -cE '^(want|skip)_' run.sh
@@ -78,11 +80,39 @@ b_now=$(( $(wc -c < "$WORK/t2/CLAUDE.md") + $(wc -c < "$WORK/t2/memory/MEMORY.md
 [ "$b_was" = "$b_now" ] || { echo "  FAIL  T2 setup: bytes moved $b_was -> $b_now, so this case cannot isolate the line arm"; FAIL=1; }
 want_fail "T2 index line growth is reported at IDENTICAL bytes" "$WORK/t2" "GREW to"
 
-# T3 — a shrink NOBODY LOCKED IN is reported too. Not pedantry: an unlocked
-# reduction leaves the ceiling where it was, so the bytes drift straight back and
-# the rule reports nothing when they do.
+# T3 — a shrink nobody locked in is NOTED on stderr, with the command that locks
+# it, and does not fail. A silent shrink would leave nobody to take the lock.
 build "$WORK/t3"; printf '# Project\n' > "$WORK/t3/CLAUDE.md"
-want_fail "T3 an unlocked shrink is reported, not silently accepted" "$WORK/t3" "SMALLER than the ceiling"
+run "$WORK/t3"
+if [ "$RC" -eq 0 ] && [ ! -s "$OUT" ] && grep -q 'NOTE: .*SMALLER than the ceiling.*--update' "$ERR"; then
+  printf '  PASS  %s\n' "T3 an unlocked shrink is a note that names the lock, not a failure"
+else printf '  FAIL  T3 — rc=%s, stderr: %s\n' "$RC" "$(head -2 "$ERR" | tr '\n' ' ')"; FAIL=1; fi
+
+# T3b — the same for the index's LINES, at identical bytes (T2 reversed: a
+# newline swapped for a space), so the byte arm cannot answer for it.
+build "$WORK/t3b"
+python3 - "$WORK/t3b/memory/MEMORY.md" <<'EOF'
+import sys, pathlib
+p = pathlib.Path(sys.argv[1]); s = p.read_text()
+i = s.index("- pointer 1\n") + len("- pointer 1")
+p.write_text(s[:i] + " " + s[i+1:])
+EOF
+run "$WORK/t3b"
+if [ "$RC" -eq 0 ] && [ ! -s "$OUT" ] && grep -q 'NOTE: .*line(s) shorter than the ceiling.*--update' "$ERR" && ! grep -q 'SMALLER' "$ERR"; then
+  printf '  PASS  %s\n' "T3b a shorter index at identical bytes is a note, not a failure"
+else printf '  FAIL  T3b — rc=%s, stderr: %s\n' "$RC" "$(head -2 "$ERR" | tr '\n' ' ')"; FAIL=1; fi
+
+# T8 — the shrink arm must not swallow growth: after an unlocked shrink, growing
+# PAST the old ceiling still fails.
+build "$WORK/t8"; printf '# Project\n' > "$WORK/t8/CLAUDE.md"
+printf '# Project\n\nsome orientation\nand one more paragraph nobody asked for\n' > "$WORK/t8/CLAUDE.md"
+want_fail "T8 growth past the ceiling still fails after an unlocked shrink" "$WORK/t8" "auto-loaded set GREW"
+
+# T9 — the session-end lock binds: shrink, --update, then grow back to the OLD
+# size. That regrowth is the drift the lock exists to stop.
+build "$WORK/t9"; cp "$WORK/t9/CLAUDE.md" "$WORK/t9.orig"; printf '# Project\n' > "$WORK/t9/CLAUDE.md"
+( cd "$WORK/t9" && bash "$RULE" . --update >/dev/null 2>&1 ); cp "$WORK/t9.orig" "$WORK/t9/CLAUDE.md"
+want_fail "T9 after the lock, growing back to the old size fails" "$WORK/t9" "auto-loaded set GREW"
 
 # T4 — --update refuses to raise. The ratchet's whole contract: the ceiling moves
 # down by itself and up only by a deliberate, recorded act.
@@ -95,8 +125,8 @@ if [ "$?" -eq 2 ] && [ "$(sed -n 's/^# BYTES \([0-9]*\).*/\1/p' "$WORK/t4/memory
 else printf '  FAIL  T4 --update did not refuse (rc was not 2)\n'; FAIL=1; fi
 
 # T5 — the SKIP arm, and its bound. A missing member must SKIP LOUDLY: measuring
-# the rest would read as a huge shrink and fail the lock-it-in arm, turning a
-# green CI red for a file that was never meant to be there.
+# the rest would read as a huge shrink, and a lock taken then would set the
+# ceiling from half the set.
 build "$WORK/t5"; rm -f "$WORK/t5/memory/MEMORY.md"
 skip_case "T5 an absent index SKIPS loudly instead of measuring half the set" "$WORK/t5"
 
@@ -121,23 +151,31 @@ old, new = os.environ["OLD"], os.environ["NEW"]
 if old not in s: sys.exit("ABLATION ANCHOR MISSING: %r" % old)
 pathlib.Path(sys.argv[2]).write_text(s.replace(old, new, 1))
 ' "$RULE" "$mut" || { printf '  FAIL  ablation %s could not be applied\n' "$label"; FAIL=1; return; }
-  for c in t1 t2 t3; do
+  for c in t1 t2 t8; do
     run "$WORK/$c" "" "$mut"
     [ "$RC" -eq 0 ] && got="$got,$c"
   done
+  # t3 passes by its NOTE, not by its exit code: it "stops catching" when the
+  # note is gone.
+  run "$WORK/t3" "" "$mut"
+  grep -q 'SMALLER than the ceiling' "$ERR" || got="$got,t3"
+  run "$WORK/t3b" "" "$mut"
+  grep -q 'shorter than the ceiling' "$ERR" || got="$got,t3b"; got="${got#,}"
   got="${got#,}"
   if [ "$got" = "$want" ]; then printf '  PASS  ablation %s stops catching exactly [%s]\n' "$label" "$want"
   else printf '  FAIL  ablation %s should stop catching [%s], stopped [%s]\n' "$label" "$want" "$got"; FAIL=1; fi
 }
 
-ablate "A1 bytes may grow" 'if [ "$bytes" -gt "$wb" ]; then' 'if [ 1 -eq 0 ]; then' "t1"
+ablate "A1 bytes may grow" 'if [ "$bytes" -gt "$wb" ]; then' 'if [ 1 -eq 0 ]; then' "t1,t8"
 ablate "A2 index lines may grow" 'if [ "$lines" -gt "$wl" ]; then' 'if [ 1 -eq 0 ]; then' "t2"
-# A3 — dropping the unlocked-shrink arm is the loosening most likely to be
-# proposed ("a shrink is good, why fail?"). It must break T3, which is the case
-# that says an unlocked reduction is a ceiling nobody moved.
-ablate "A3 an unlocked shrink is accepted" \
+# A3 — dropping the unlocked-shrink arm silences the note. It must break T3:
+# with no note, nothing tells the session a lock is owed.
+ablate "A3 an unlocked shrink is silent" \
   'elif [ "$bytes" -lt "$wb" ]; then' \
   'elif [ 1 -eq 0 ]; then' "t3"
+ablate "A4 a shorter index is silent" \
+  'elif [ "$lines" -lt "$wl" ]; then' \
+  'elif [ 1 -eq 0 ]; then' "t3b"
 
 echo
 [ "$FAIL" -eq 0 ] && { echo "autoload-ratchet: all cases behaved."; exit 0; }

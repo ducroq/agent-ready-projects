@@ -3,8 +3,13 @@
 #
 # Usage: autoload-ratchet.sh <repo-root> [--update | --raise "<reason>"]
 #
-# Violations to stdout, coverage to stderr. Exit 0 clean (or SKIPPED), 1
-# violations, 2 could not run. A `SKIPPED:` line on stderr means the rule did not
+# Violations to stdout, coverage and notes to stderr. Exit 0 clean (or SKIPPED), 1
+# violations, 2 could not run. An unlocked shrink is a NOTE on stderr and exits 0:
+# it failed until 2026-12-07, which forced a lock in mid-edit, and the next
+# few-byte rewording then failed as growth (gotcha "Ratchet locked mid-change",
+# x16). The lock is taken once, at session end (CLAUDE.md, Savepoint, Mandatory
+# steps). Trade: until that lock, growth back up to the old ceiling is not
+# flagged. A session that ends without it carries the gap into the next one. A `SKIPPED:` line on stderr means the rule did not
 # bind and the caller must count it as not-run, never as a pass.
 #
 # WHY A RATCHET AND NOT A LIMIT. `templates/audit-context.md` flagged (until 2026-11-28; now `curate`'s) the project
@@ -51,8 +56,8 @@ missing=""
 for f in $AUTOLOAD; do [ -f "$f" ] || missing="$missing $f"; done
 if [ -n "$missing" ]; then
   # memory/ is gitignored, so a fresh clone and CI have no index. Measuring the
-  # remaining member would read as a large shrink and FAIL on the "lock it in"
-  # arm — a green CI turned red by a file that was never supposed to be there.
+  # remaining member would read as a large shrink, and a later lock would set
+  # the ceiling from half the set.
   case "$mode" in --update|--raise)
     echo "cannot $mode: the auto-loaded set is incomplete —$missing absent, so there is nothing to set a ceiling from and nothing was written" >&2; exit 2 ;;
   esac
@@ -96,7 +101,7 @@ case "$mode" in
       exit 2
     fi
     write_baseline "$bytes" "$lines" "ratcheted down $(date +%Y-%m-%d)"
-    echo "baseline updated: $bytes bytes / $lines index lines"; exit 0 ;;
+    echo "baseline updated: $bytes bytes / $lines index lines (commit $BASELINE with the handoff)"; exit 0 ;;
   --raise)
     [ -n "$reason" ] || { echo "REFUSED: --raise needs a reason argument. The reason is the whole point." >&2; exit 2; }
     ob=$(read_key BYTES); ol=$(read_key LINES)
@@ -115,15 +120,13 @@ if [ "$bytes" -gt "$wb" ]; then
   echo "auto-loaded set GREW: $bytes bytes against $wb (+$((bytes - wb))). This is paid every session before anyone asks for anything. Cut something, or raise it deliberately with --raise \"<reason>\"."
   issues=$((issues + 1))
 elif [ "$bytes" -lt "$wb" ]; then
-  echo "auto-loaded set is $((wb - bytes)) bytes SMALLER than the ceiling — lock it in so it cannot drift back: bash tests/lint/autoload-ratchet.sh . --update"
-  issues=$((issues + 1))
+  echo "      NOTE: auto-loaded set is $((wb - bytes)) bytes SMALLER than the ceiling; lock it at session end: bash tests/lint/autoload-ratchet.sh . --update" >&2
 fi
 if [ "$lines" -gt "$wl" ]; then
   echo "memory/MEMORY.md GREW to $lines lines against $wl (+$((lines - wl))). An index is a list; a line is a unit of content there."
   issues=$((issues + 1))
 elif [ "$lines" -lt "$wl" ]; then
-  echo "memory/MEMORY.md is $((wl - lines)) line(s) shorter than the ceiling — lock it in with --update"
-  issues=$((issues + 1))
+  echo "      NOTE: memory/MEMORY.md is $((wl - lines)) line(s) shorter than the ceiling; lock it at session end with --update" >&2
 fi
 
 # Always say the size: silence from a checker that did not run is what this whole
